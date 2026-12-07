@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YATO Shop RFID — Interactive 3D Modules</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #F3F0E9;
+      --surface: #FFFFFF;
+      --surface-alt: #FAF8F4;
+      --ink: #18181B;
+      --muted: #52525B;
+      --border: #D6D3CD;
+      --amber: #D97706;
+      --blue: #1D4ED8;
+      --emerald: #047857;
+      --crimson: #B91C1C;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #0F172A;
+      color: #F8FAFC;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .shell {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+      height: 100dvh;
+    }
+    /* Top Presenter Bar */
+    .topbar {
+      background: var(--surface);
+      color: var(--ink);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #FACC15;
+      display: grid;
+      place-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .mod-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .tbtn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.14s;
+      font-family: 'Inter', sans-serif;
+    }
+    .tbtn:hover { background: #ECE8DF; }
+    .tbtn.active {
+      background: var(--ink);
+      color: #FFFFFF;
+      border-color: var(--ink);
+    }
+    .right-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .util-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .util-btn:hover { background: var(--surface-alt); }
+    .util-btn.exp-on {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #FFFFFF;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 0px;
+      height: 100%;
+      min-height: 0;
+      transition: grid-template-columns 0.2s ease;
+    }
+    .workspace.with-notes {
+      grid-template-columns: 1fr 380px;
+    }
+
+    /* 3D Stage */
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: #0B1120;
+      overflow: hidden;
+    }
+    #canvasHost {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    canvas { display: block; }
+
+    /* Sub-controls floating over 3D */
+    .subbar {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      padding: 7px 9px;
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      max-width: calc(100% - 24px);
+      z-index: 5;
+    }
+    .sbtn {
+      border: 1px solid #334155;
+      background: #1E293B;
+      color: #E2E8F0;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+    }
+    .sbtn:hover { background: #334155; }
+    .sbtn.on { background: #F59E0B; border-color: #F59E0B; color: #111827; }
+    .sbtn.on-green { background: #10B981; border-color: #10B981; color: #022C22; }
+    .sbtn.on-blue { background: #38BDF8; border-color: #38BDF8; color: #082F49; }
+
+    .badge-pill {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      color: #F8FAFC;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .inspect-pill {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #38BDF8;
+      color: #F8FAFC;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 340px;
+      display: none;
+      z-index: 6;
+    }
+    .mini-hint {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #94A3B8;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    /* Optional Explanations Drawer (hidden by default) */
+    .notes-panel {
+      background: var(--bg);
+      color: var(--ink);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 0;
+      display: none;
+    }
+    .workspace.with-notes .notes-panel {
+      display: block;
+      padding: 14px;
+    }
+    .note-tabs {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ntab {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ntab.on { background: var(--ink); color: #FFF; border-color: var(--ink); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .card h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14.5px;
+      margin: 0 0 6px;
+    }
+    .card p, .card li {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--muted);
+      margin: 0;
+    }
+    .card ul { margin: 6px 0 0; padding-left: 16px; }
+    .card li { margin-bottom: 4px; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 12px;
+    }
+    .row:last-child { border-bottom: 0; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .t-g { background: #D1FAE5; color: #047857; }
+    .t-a { background: #FEF3C7; color: #92400E; }
+    .t-r { background: #FEE2E2; color: #B91C1C; }
+
+    @media (max-width: 920px) {
+      .workspace.with-notes {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52vh 1fr;
+      }
+      .notes-panel { border-left: 0; border-top: 1px solid var(--border); }
+      .brand span { display: none; }
+      .badge-pill { top: auto; bottom: 42px; right: 10px; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <!-- TOP CONTROL BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">RF</div>
+      <span>YATO Shop 3D</span>
+    </div>
+
+    <div class="mod-tabs" id="modTabs">
+      <button class="tbtn active" data-mod="floors">1. Shop Floors</button>
+      <button class="tbtn" data-mod="col">2. Column Shelf</button>
+      <button class="tbtn" data-mod="flat">3. Flat Hooks</button>
+      <button class="tbtn" data-mod="door">4. Door &amp; Unloading</button>
+      <button class="tbtn" data-mod="compare">5. 8 Ant vs Buy +6</button>
+    </div>
+
+    <div class="right-tools">
+      <button class="util-btn" id="btnBeams">Beams: On</button>
+      <button class="util-btn" id="btnLabels">Labels: On</button>
+      <button class="util-btn" id="btnExplain">Explanations: Off</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace" id="workspace">
+    <!-- 3D STAGE -->
+    <section class="stage">
+      <div class="subbar" id="subbar"></div>
+      <div class="badge-pill" id="readout">1 unit = 1 inch</div>
+      <div id="canvasHost"></div>
+      <div class="inspect-pill" id="inspectPill"></div>
+      <div class="mini-hint">Drag = rotate • Scroll/Pinch = zoom • Click blocks for names</div>
+    </section>
+
+    <!-- TOGGLEABLE EXPLANATIONS PANEL -->
+    <aside class="notes-panel" id="notesPanel">
+      <div class="note-tabs">
+        <button class="ntab on" data-ntab="current">Active Module</button>
+        <button class="ntab" data-ntab="ports">3 Readers / 8 Ports</button>
+        <button class="ntab" data-ntab="sop">Daily SOP</button>
+        <button class="ntab" data-ntab="csv">Stock &amp; CSV Fixes</button>
+      </div>
+      <div id="notesBody"></div>
+    </aside>
+  </main>
+</div>
+
+<script>
+// ================= THREE.JS CORE =================
+const host = document.getElementById('canvasHost');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0B1120);
+
+const camera = new THREE.PerspectiveCamera(48, 1.6, 1, 4500);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.82);
+dirLight.position.set(250, 620, 350);
+scene.add(dirLight);
+
+const world = new THREE.Group();
+scene.add(world);
+
+let beamsOn = true;
+let labelsOn = true;
+let explanationsOn = false;
+let currentMod = 'floors';
+let currentNoteTab = 'current';
+
+// Sub-states per module
+const state = {
+  floors: 'both',      // both | down | up | top
+  col: 'col2',         // col1 | col2 | col4
+  flat: 'head',        // head | diag
+  door: 'sales',       // sales | unload
+  compare: 'optB'      // optB | optA
+};
+
+function clearWorld() {
+  while (world.children.length) world.remove(world.children.pop());
+  document.getElementById('inspectPill').style.display = 'none';
+}
+
+function box(w, h, d, color, x, y, z, name = '', opacity = 1) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, transparent: opacity < 1, opacity, roughness: 0.65 })
+  );
+  m.position.set(x, y, z);
+  if (name) m.userData.name = name;
+  world.add(m);
+  return m;
+}
+
+function label3d(text, x, y, z, color = '#fff', scaleW = 90) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(15,23,42,0.85)';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 508, 124);
+  ctx.fillStyle = color;
+  ctx.font = 'bold 38px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, 256, 78);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  spr.scale.set(scaleW, scaleW * 0.25, 1);
+  spr.position.set(x, y, z);
+  spr.userData.isLabel = true;
+  spr.visible = labelsOn;
+  world.add(spr);
+  return spr;
+}
+
+function antCone(pos, target, len, color, labelTxt = '', deg = 62) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  const patch = new THREE.Mesh(
+    new THREE.BoxGeometry(9.5, 9.5, 2.5),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45 })
+  );
+  if (labelTxt) patch.userData.name = labelTxt;
+  g.add(patch);
+
+  const rad = Math.tan((deg / 2) * Math.PI / 180) * len;
+  const cone = new THREE.Mesh(
+    new THREE.ConeGeometry(rad, len, 26, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.17, side: THREE.DoubleSide, depthWrite: false })
+  );
+  cone.rotation.x = -Math.PI / 2;
+  cone.position.z = len / 2;
+  cone.userData.isCone = true;
+  cone.visible = beamsOn;
+  g.add(cone);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(rad - 0.8, rad, 28),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+  );
+  ring.position.z = len;
+  ring.userData.isCone = true;
+  ring.visible = beamsOn;
+  g.add(ring);
+
+  g.lookAt(...target);
+  world.add(g);
+  if (labelTxt) label3d(labelTxt.split(' — ')[0], pos[0], pos[1] + 13, pos[2], '#f8fafc', 50);
+}
+
+function wireShelf(x, z, w, d, tiers, step, col = 0x10b981, name = 'Column Shelf') {
+  for (let t = 0; t < tiers; t++) {
+    box(w, 2.2, d, col, x, 10 + t * step, z, `${name} (Tier ${t + 1})`, 0.78);
+  }
+  const hw = w / 2 - 2, hd = d / 2 - 2, ht = 10 + (tiers - 1) * step + 6;
+  [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([px, pz]) => {
+    box(2.5, ht, 2.5, 0x475569, x + px, ht / 2, z + pz);
+  });
+}
+
+// ================= MODULE BUILDERS =================
+const DX = -280, UX = 235;
+
+function drawBothFloors(withAnts = false, antMode = 'optB') {
+  clearWorld();
+  const DW = 475, DD = 375, DH = 110;
+  // Downstairs Shell
+  box(DW, 1, DD, 0xe8e0d0, DX, 0, 0, 'Downstairs Floor (475″×375″)');
+  box(DW, DH, 6, 0xf8fafc, DX, DH / 2, -DD / 2, 'Downstairs North Wall');
+  box(310, DH, 6, 0xf8fafc, DX - 82.5, DH / 2, DD / 2, 'Downstairs South Wall (Left)');
+  box(95, DH, 6, 0xf8fafc, DX + 190, DH / 2, DD / 2, 'Downstairs South Wall (Right)');
+  box(6, DH, DD, 0xf8fafc, DX - DW / 2, DH / 2, 0, 'Downstairs West Wall');
+  box(6, DH, DD, 0xf8fafc, DX + DW / 2, DH / 2, 0, 'Downstairs East Wall');
+
+  // Door 70" at x=+107.5, Front Desk 134" at x=+100.5, Corrected East-Wall Stairs 50" at x=+212.5
+  box(70, 2, 34, 0x10b981, DX + 107.5, 1.5, DD / 2 + 8, 'Entrance Door (70″)');
+  box(134, 38, 36, 0x94a3b8, DX + 100.5, 19, 92, 'Front Desk (134″ — 80″ from door)');
+  box(50, 8, 70, 0x64748b, DX + 212.5, 4, 92, 'Downstairs Stairs ↑ (50″ against East Wall, 20″ gap from Desk)');
+  for (let i = 0; i < 6; i++) box(50, 6, 10, 0x475569, DX + 212.5, 6 + i * 6, 120 - i * 10);
+  box(92, 72, 140, 0xe2e8f0, DX + 191, 36, -115, 'Toilet (NE Corner)');
+
+  // Flat Displays + 1 Non-Metal Browsing Column
+  box(310, 72, 8, 0x3b82f6, DX - 82.5, 36, DD / 2 - 10, 'South Flat Tool Display (310″)');
+  box(8, 72, DD, 0x3b82f6, DX - DW / 2 + 10, 36, 0, 'West Flat Tool Display (375″)');
+  box(115, 72, 8, 0x3b82f6, DX - 180, 36, -DD / 2 + 10, 'North Flat Tool Display (115″)');
+  wireShelf(DX - 118, -10, 36, 116, 3, 18, 0x10b981, 'Browsing Column (Non-Metal)');
+
+  label3d('DOWNSTAIRS (EAST STAIRS)', DX, 128, -DD / 2 - 16, '#93c5fd', 170);
+  label3d('STAIRS (EAST WALL)', DX + 212, 62, 92, '#fde68a', 105);
+  label3d('DESK 134"', DX + 100, 56, 92, '#e2e8f0', 75);
+  label3d('DOOR 70"', DX + 107, 92, DD / 2 + 10, '#34d399', 75);
+
+  // Upstairs Shell
+  const UW = 352, UD = 370, UH = 120;
+  box(UW, 1, UD, 0xe8e0d0, UX, 0, 0, 'Upstairs Floor (352″×370″)');
+  box(UW, UH, 6, 0xf8fafc, UX, UH / 2, -UD / 2, 'Upstairs North Wall');
+  box(UW, UH, 6, 0xf8fafc, UX, UH / 2, UD / 2, 'Upstairs South Wall');
+  box(6, UH, UD, 0xf8fafc, UX - UW / 2, UH / 2, 0, 'Upstairs West Wall');
+  box(6, UH, UD, 0xf8fafc, UX + UW / 2, UH / 2, 0, 'Upstairs East Wall');
+  box(120, 80, 100, 0xcbd5e1, UX - 116, 40, -135, 'Office 1 (100″×120″)', 0.72);
+  box(120, 80, 100, 0xcbd5e1, UX - 116, 40, -35, 'Office 2 (100″×120″)', 0.72);
+  box(50, 8, 50, 0x64748b, UX + 141, 4, 0, 'Upstairs Stairs Landing (East)');
+  box(202, 72, 20, 0xd97706, UX + 75, 36, -UD / 2 + 14, 'Upstairs North Column/Box Rack (202″)');
+
+  const upCol = (withAnts && antMode === 'optA') ? 0x10b981 : 0xf59e0b;
+  wireShelf(UX + 38, -98, 161, 50, 5, 14, upCol, 'Upstairs Column Unit 1 (161″×50″)');
+  wireShelf(UX - 10, 87, 161, 50, 5, 14, upCol, 'Upstairs Column Unit 2 (161″×50″ in SW)');
+  wireShelf(UX - 60, 165, 116, 36, 3, 18, upCol, 'Moved Shelf A (116″×36″)');
+  wireShelf(UX + 72, 165, 116, 36, 3, 18, upCol, 'Moved Shelf B (116″×36″)');
+  wireShelf(UX + 154, 102, 36, 116, 3, 18, upCol, 'Moved Shelf C (36″×116″)');
+  box(56, 34, 34, 0xa855f7, UX + 90, 17, 72, 'Upstairs Packing / Receiving Bench');
+
+  label3d('UPSTAIRS STOCKROOM', UX, 134, -UD / 2 - 16, '#fbbf24', 165);
+  label3d('STAIRS LANDING', UX + 141, 38, 0, '#e2e8f0', 95);
+  label3d('OFFICES', UX - 116, 95, -85, '#e2e8f0', 80);
+
+  if (withAnts) {
+    // 8 Base Antennas across 3 Readers
+    antCone([DX + 72, 72, 180], [DX + 142, 32, 174], 85, 0x06b6d4, 'R1-A1 — Door Gate Left (25 dBm)');
+    antCone([DX + 142, 72, 180], [DX + 72, 32, 174], 85, 0x06b6d4, 'R1-A2 — Door Gate Right (25 dBm)');
+    antCone([DX - 60, 100, 60], [DX - 105, 40, 178], 145, 0x06b6d4, 'R1-A3 — South 310″ Wall (27 dBm)');
+    antCone([DX - 55, 100, 20], [DX - 228, 40, 55], 185, 0x10b981, 'R2-A4 — West 375″ S + Column (28 dBm)');
+    antCone([DX - 55, 100, -45], [DX - 220, 40, -135], 195, 0x10b981, 'R2-A5 — West N + North 115″ (28 dBm)');
+    antCone([DX + 212, 102, 132], [DX + 212, 24, 65], 95, 0x10b981, 'R2-A6 — Stairs Bottom Gate (24 dBm)');
+    antCone([UX + 141, 106, -32], [UX + 141, 24, 18], 105, 0xa855f7, 'R3-A7 — Stairs Top Gate (24 dBm)');
+    antCone([UX + 90, 96, 36], [UX + 90, 28, 72], 82, 0xa855f7, 'R3-A8 — Packing/Receiving Bench (24 dBm)');
+
+    if (antMode === 'optA') {
+      antCone([UX - 35, 100, -140], [UX + 85, 28, -110], 145, 0x3b82f6, 'ADD-9 — Unit 1 North');
+      antCone([UX + 110, 100, -52], [UX - 10, 28, -80], 145, 0x3b82f6, 'ADD-10 — Unit 1 South');
+      antCone([UX - 85, 100, 38], [UX + 35, 28, 70], 145, 0x3b82f6, 'ADD-11 — Unit 2 North');
+      antCone([UX + 65, 100, 135], [UX - 55, 28, 102], 145, 0x3b82f6, 'ADD-12 — Unit 2 South');
+      antCone([UX + 118, 100, 155], [UX + 150, 30, 85], 100, 0x3b82f6, 'ADD-13 — Moved C');
+      antCone([UX - 125, 100, 135], [UX + 15, 28, 165], 140, 0x3b82f6, 'ADD-14 — Moved A/B');
+    }
+  }
+}
+
+function buildFloorsModule() {
+  drawBothFloors(false);
+  const m = state.floors;
+  if (m === 'both') { camera.position.set(-20, 560, 680); controls.target.set(-20, 15, 0); document.getElementById('readout').textContent = 'Both Floors • Corrected East-Wall Stairs'; }
+  if (m === 'down') { camera.position.set(DX + 70, 290, 460); controls.target.set(DX, 25, -10); document.getElementById('readout').textContent = 'Downstairs 475″×375″ • Stairs on East Wall'; }
+  if (m === 'up')   { camera.position.set(UX + 70, 290, 450); controls.target.set(UX, 25, -10); document.getElementById('readout').textContent = 'Upstairs 352″×370″ • All-Column Stockroom'; }
+  if (m === 'top')  { camera.position.set(-25, 900, 0.1); controls.target.set(-25, 0, 0); document.getElementById('readout').textContent = 'Top Plan View • 1 unit = 1 inch'; }
+}
+
+function buildColModule(camReset = true) {
+  clearWorld();
+  box(260, 1, 200, 0x1e293b, 0, 0, 0);
+  wireShelf(0, 0, 161, 50, 5, 14, 0x64748b, '2-Column Shelf (161″×50″)');
+  const tierY = [10, 24, 38, 52, 66];
+  const xSlots = [-66, -40, -14, 14, 40, 66];
+
+  let ants = [];
+  if (state.col === 'col1') {
+    ants = [{ p: [0, 72, -68], t: [0, 34, -8], len: 95, c: 0xef4444, s: 'N', lbl: '1 Centered Ant' }];
+  } else if (state.col === 'col2') {
+    ants = [
+      { p: [-88, 95, -66], t: [28, 28, -10], len: 185, c: 0x06b6d4, s: 'N', lbl: 'ANT-N1' },
+      { p: [88, 95, 66], t: [-28, 28, 10], len: 185, c: 0x06b6d4, s: 'S', lbl: 'ANT-S1' }
+    ];
+  } else {
+    ants = [
+      { p: [-88, 95, -66], t: [28, 28, -10], len: 185, c: 0x06b6d4, s: 'N', lbl: 'ANT-N1' },
+      { p: [88, 95, -66], t: [-28, 28, -10], len: 185, c: 0x06b6d4, s: 'N', lbl: 'ANT-N2' },
+      { p: [-88, 95, 66], t: [28, 28, 10], len: 185, c: 0x06b6d4, s: 'S', lbl: 'ANT-S1' },
+      { p: [88, 95, 66], t: [-28, 28, 10], len: 185, c: 0x06b6d4, s: 'S', lbl: 'ANT-S2' }
+    ];
+  }
+
+  const basis = ants.map(a => {
+    antCone(a.p, a.t, a.len, a.c, a.lbl);
+    const pv = new THREE.Vector3(...a.p), tv = new THREE.Vector3(...a.t);
+    const fwd = tv.clone().sub(pv).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+    return { p: pv, fwd, right, up, s: a.s };
+  });
+
+  let read = 0, total = 0;
+  tierY.forEach((y, ti) => xSlots.forEach(x => ['N', 'S'].forEach(side => {
+    const sign = side === 'N' ? -1 : 1;
+    [
+      { pos: new THREE.Vector3(x, y + 4, sign * 18), w: 14, h: 6, nm: `Non-Metal Front (Tier ${ti + 1})` },
+      { pos: new THREE.Vector3(x, y + 6.5, sign * 6.5), w: 15, h: 10.5, nm: `Metal Middle (Tier ${ti + 1}, On-Metal Tag)` }
+    ].forEach(it => {
+      total++;
+      let ok = false;
+      for (const b of basis) {
+        if (b.s !== side) continue;
+        const v = it.pos.clone().sub(b.p);
+        const fp = v.dot(b.fwd);
+        if (fp <= 0 || v.length() > 220) continue;
+        const ha = Math.atan2(Math.abs(v.dot(b.right)), fp) * 180 / Math.PI;
+        const va = Math.atan2(Math.abs(v.dot(b.up)), fp) * 180 / Math.PI;
+        if (ha <= 32.5 && va <= 30) { ok = true; break; }
+      }
+      if (ok) read++;
+      box(it.w, it.h, 9, ok ? 0x10b981 : 0xef4444, it.pos.x, it.pos.y, it.pos.z, `${it.nm} — ${ok ? 'READ' : 'MISSED'}`);
+    });
+  })));
+
+  label3d('SHORT NON-METAL FRONT | TALL METAL MIDDLE', 0, 82, 0, '#93c5fd', 120);
+  document.getElementById('readout').textContent = `Read Rate: ${read}/${total} (${Math.round(read / total * 100)}%)`;
+  if (camReset) { camera.position.set(165, 125, 175); controls.target.set(0, 36, 0); }
+}
+
+function buildFlatModule() {
+  clearWorld();
+  box(240, 1, 160, 0x1e293b, 0, 0, 0);
+  box(180, 76, 6, 0x3b82f6, 0, 38, -40, 'Flat Pegboard Wall');
+  label3d('PEGBOARD WALL (HOOKS)', 0, 86, -40, '#93c5fd', 95);
+
+  const isDiag = state.flat === 'diag';
+  if (isDiag) antCone([-95, 76, 55], [20, 42, -32], 155, 0x06b6d4, '35° Diagonal 9 dBi');
+  else antCone([0, 62, 65], [0, 42, -36], 115, 0xef4444, 'Head-On 9 dBi');
+
+  let read = 0, total = 0;
+  for (let px = -60; px <= 60; px += 30) {
+    box(1.5, 1.5, 28, 0x94a3b8, px, 46, -24, 'Metal Peg Hook');
+    for (let d = 0; d < 5; d++) {
+      total++;
+      const z = -32 + d * 4.5;
+      const ok = isDiag ? true : (d >= 3);
+      if (ok) read++;
+      box(10, 16, 1.5, ok ? 0x10b981 : 0xef4444, px, 40, z, `Tool #${5 - d} on hook — ${ok ? 'READ' : 'SHADOWED'}`);
+    }
+  }
+  document.getElementById('readout').textContent = `${isDiag ? '35° Diagonal + Blister Gap' : 'Head-On Metal Stack'}: ${read}/${total} (${Math.round(read / total * 100)}%)`;
+  camera.position.set(110, 85, 130);
+  controls.target.set(0, 40, -15);
+}
+
+function buildDoorModule() {
+  clearWorld();
+  const isUnload = state.door === 'unload';
+  box(320, 1, 260, 0xe8e0d0, 0, 0, 0);
+  box(125, 100, 6, 0xf8fafc, -97.5, 50, 100, 'South Wall (Left)');
+  box(125, 100, 6, 0xf8fafc, 97.5, 50, 100, 'South Wall (Right)');
+  box(70, 2, 34, isUnload ? 0x3b82f6 : 0x10b981, 0, 1.5, 104, 'South Entrance Door (70″)');
+  box(134, 38, 36, 0x94a3b8, -10, 19, 10, 'Front Desk (134″ — Barcode / Near-Field Pad)');
+  box(50, 8, 70, 0x64748b, 102, 4, 10, 'East-Wall Stairs ↑ (50″)');
+  for (let i = 0; i < 6; i++) box(50, 6, 10, 0x475569, 102, 6 + i * 6, 38 - i * 10);
+
+  const gCol = isUnload ? 0x3b82f6 : 0xef4444;
+  antCone([-35, 72, 92], [35, 32, 86], 85, gCol, isUnload ? 'Door Check-In L' : 'Door Alarm L');
+  antCone([35, 72, 92], [-35, 32, 86], 85, gCol, isUnload ? 'Door Check-In R' : 'Door Alarm R');
+  antCone([102, 98, 45], [102, 22, -15], 90, 0xa855f7, 'Stairs Gate');
+
+  if (isUnload) {
+    box(26, 22, 26, 0xf59e0b, 0, 11, 82, 'Inbound Cartons at Door');
+    box(22, 18, 22, 0xf59e0b, 48, 9, 45, 'Moving Up East Stairs');
+    label3d('INBOUND → EAST STAIRS', 30, 50, 60, '#93c5fd', 105);
+  } else {
+    box(14, 64, 14, 0x0ea5e9, -10, 32, 36, 'Customer at Front Desk');
+    label3d('CHECKOUT AT DESK', -10, 56, 10, '#fde68a', 90);
+  }
+  label3d('SOUTH DOOR 70"', 0, 92, 100, isUnload ? '#93c5fd' : '#fca5a5', 85);
+  label3d('EAST STAIRS ↑', 102, 58, 10, '#e2e8f0', 80);
+
+  document.getElementById('readout').textContent = isUnload ? 'UNLOADING MODE (Check-In, Alarm Off)' : 'SALES MODE (Anti-Theft Gate Active)';
+  camera.position.set(165, 165, 235);
+  controls.target.set(15, 28, 35);
+}
+
+function buildCompareModule() {
+  drawBothFloors(true, state.compare);
+  document.getElementById('readout').textContent = state.compare === 'optB'
+    ? 'Option B: Your 8× 9 dBi + Handheld (Amber = Handheld)'
+    : 'Option A: Buy +6 Antennas (14 Total Fixed)';
+  camera.position.set(-20, 560, 680);
+  controls.target.set(-20, 15, 0);
+}
+
+// ================= SUBBAR & SWITCHING =================
+const subbarConfigs = {
+  floors: [
+    { id: 'both', txt: 'Both Floors', cls: 'on' },
+    { id: 'down', txt: 'Downstairs (East Stairs)', cls: 'on' },
+    { id: 'up', txt: 'Upstairs (Stockroom)', cls: 'on' },
+    { id: 'top', txt: 'Top View', cls: 'on' }
+  ],
+  col: [
+    { id: 'col1', txt: '1 Ant Centered', cls: 'on' },
+    { id: 'col2', txt: '2 Ant (Min)', cls: 'on' },
+    { id: 'col4', txt: '4 Ant Cross-Fire', cls: 'on-green' },
+    { id: 'sidecam', txt: 'Side Cutaway Cam', cls: 'on-blue', action: () => { camera.position.set(205, 46, 0); controls.target.set(0, 36, 0); } }
+  ],
+  flat: [
+    { id: 'head', txt: 'Head-On (Metal Shadow)', cls: 'on' },
+    { id: 'diag', txt: '35° Diagonal + Gap', cls: 'on-green' }
+  ],
+  door: [
+    { id: 'sales', txt: 'Sales Mode (Anti-Theft)', cls: 'on' },
+    { id: 'unload', txt: 'Unloading Mode (Check-In)', cls: 'on-blue' }
+  ],
+  compare: [
+    { id: 'optB', txt: 'Your 8 Ant + Handheld', cls: 'on-green' },
+    { id: 'optA', txt: 'Buy +6 Ant (14 Fixed)', cls: 'on' }
+  ]
+};
+
+function renderSubbar() {
+  const sb = document.getElementById('subbar');
+  sb.innerHTML = '';
+  subbarConfigs[currentMod].forEach(item => {
+    const b = document.createElement('button');
+    const isAct = state[currentMod] === item.id;
+    b.className = 'sbtn' + (isAct ? ' ' + item.cls : '');
+    b.textContent = item.txt;
+    b.onclick = () => {
+      if (item.action) { item.action(); return; }
+      state[currentMod] = item.id;
+      renderSubbar();
+      rebuildActiveScene();
+    };
+    sb.appendChild(b);
+  });
+}
+
+function rebuildActiveScene() {
+  if (currentMod === 'floors') buildFloorsModule();
+  if (currentMod === 'col') buildColModule(true);
+  if (currentMod === 'flat') buildFlatModule();
+  if (currentMod === 'door') buildDoorModule();
+  if (currentMod === 'compare') buildCompareModule();
+  if (explanationsOn) renderNotes();
+}
+
+function selectMod(mod) {
+  currentMod = mod;
+  document.querySelectorAll('#modTabs .tbtn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+  renderSubbar();
+  rebuildActiveScene();
+}
+
+document.querySelectorAll('#modTabs .tbtn').forEach(b => {
+  b.onclick = () => selectMod(b.dataset.mod);
+});
+
+// ================= EXPLANATIONS CONTENT (ONLY SHOWN WHEN ON) =================
+const modNotes = {
+  floors: `
+    <div class="card">
+      <h3>Corrected 2-Floor Architecture</h3>
+      <p><b>Downstairs (475″×375″):</b> The 50″ Stairs sit against the <b>East Wall</b> (20″ right of the 134″ Front Desk), aligning directly with the Upstairs East Landing and freeing the centre browsing floor.</p>
+    </div>
+    <div class="card">
+      <h3>Upstairs Stockroom (352″×370″)</h3>
+      <p>Browsing is kept Downstairs only. Flat pegboards Upstairs are removed, freeing space for your second 161″×50″ column shelf in the SW plus 3 shelves moved from Downstairs—all with 40″+ clear aisles.</p>
+    </div>`,
+  col: `
+    <div class="card">
+      <h3>2-Column Shelf Zoning</h3>
+      <p>Place <b>short non-metal items</b> (Tape, Glue, Tool Bags) in the front half and <b>tall metal tools</b> (on-metal tags facing out) along the middle spine. RF passes cleanly through the front row.</p>
+    </div>
+    <div class="card">
+      <h3>Why 4 Cross-Fire Beats 1 or 2</h3>
+      <ul>
+        <li><b>1 Centered:</b> Only ~57″ beam at 45″; blocked from back side.</li>
+        <li><b>2 Diagonal:</b> Covers most of both sides, misses near bottom corners.</li>
+        <li><b>4 Cross-Fire:</b> Opposite-end beams overlap for 100% tier coverage.</li>
+      </ul>
+    </div>`,
+  flat: `
+    <div class="card">
+      <h3>Flat Pegboard Hooks (4–5 Deep)</h3>
+      <p>Bare steel tools touching on a peg hook shadow the rear items when scanned head-on.</p>
+      <ul>
+        <li>Keep tools in <b>blister cards</b> (air gap) with tags near the top/side edge.</li>
+        <li>Aim 9 dBi antennas <b>35° diagonally</b> across the hook profile—or sweep the wall in <b>90s with the Handheld</b>.</li>
+      </ul>
+    </div>`,
+  door: `
+    <div class="card">
+      <h3>One South Door for Sales &amp; Unloading</h3>
+      <ul>
+        <li><b>Sales Mode:</b> 2× 9 dBi antennas flank the 70″ door (25 dBm) as an anti-theft gate. Front Desk uses barcode / near-field pad only.</li>
+        <li><b>Unloading Mode:</b> Staff tap "Receiving" before rolling boxes through the door—suppressing the siren and logging inbound stock up the East Stairs.</li>
+      </ul>
+    </div>`,
+  compare: `
+    <div class="card">
+      <h3>Option B: Your 8 Antennas + Handheld <span class="tag t-g">Recommended</span></h3>
+      <p>Uses your exact kit (3 Readers + 8× 9 dBi + 1 Handheld). Fixed antennas track Door, 2-Way Stairs, and Downstairs walls; Handheld audits Upstairs columns in 5 mins twice daily (<b>99%+ accuracy</b>).</p>
+    </div>
+    <div class="card">
+      <h3>Option A: Buy +6 Antennas (14 Total)</h3>
+      <p>Uses spare reader ports + multiplexer to light up Upstairs columns live—but still requires <b>1 outer carton tag</b> on sealed boxes of steel sockets/bits.</p>
+    </div>`
+};
+
+const staticNotes = {
+  ports: `
+    <div class="card">
+      <h3>Reader 1 — Downstairs East (3/4 Ports)</h3>
+      <div class="row"><span>Port 1: South Door Gate (L)</span><span class="mono">25 dBm</span></div>
+      <div class="row"><span>Port 2: South Door Gate (R)</span><span class="mono">25 dBm</span></div>
+      <div class="row"><span>Port 3: South 310″ Display</span><span class="mono">27 dBm</span></div>
+      <div class="row"><span>Port 4: Spare</span><span class="mono">—</span></div>
+    </div>
+    <div class="card">
+      <h3>Reader 2 — Downstairs West (3/4 Ports)</h3>
+      <div class="row"><span>Port 1: West 375″ S + Non-Metal Col</span><span class="mono">28 dBm</span></div>
+      <div class="row"><span>Port 2: West 375″ N + North 115″</span><span class="mono">28 dBm</span></div>
+      <div class="row"><span>Port 3: East Stairs Bottom Gate</span><span class="mono">24 dBm</span></div>
+      <div class="row"><span>Port 4: Spare</span><span class="mono">—</span></div>
+    </div>
+    <div class="card">
+      <h3>Reader 3 — Upstairs (2/4 Ports)</h3>
+      <div class="row"><span>Port 1: Upstairs Stairs Top Gate</span><span class="mono">24 dBm</span></div>
+      <div class="row"><span>Port 2: Packing / Receiving Bench</span><span class="mono">24 dBm</span></div>
+      <div class="row"><span>Ports 3–4: Spare (Future Live Col)</span><span class="mono">—</span></div>
+    </div>`,
+  sop: `
+    <div class="card">
+      <h3>Daily Start &amp; End-of-Day SOP</h3>
+      <ul>
+        <li><b>08:00 AM (~6 mins):</b> Handheld walk Upstairs columns (4m) + Downstairs verify (2m) sets opening baseline.</li>
+        <li><b>All Day (Auto):</b> Stairs Top ↔ Stairs Bottom direction logs restocking moves automatically.</li>
+        <li><b>Deliveries:</b> Toggle "Receiving Mode" at South Door before unloading.</li>
+        <li><b>06:00 PM (~6 mins):</b> Closing Handheld sweep reconciles <code>Opening + Inbound − Sold</code>.</li>
+      </ul>
+    </div>`,
+  csv: `
+    <div class="card">
+      <h3>Tag Cost Optimization</h3>
+      <ul>
+        <li><b>Standard Stickers:</b> Tape (YT-81591/92/93), Glue Sticks, Bags, Helmets, Earmuffs.</li>
+        <li><b>On-Metal / Flag Tags:</b> Bare Axes, Sockets, Feeler Gauges, Knives, Calipers.</li>
+        <li><b>Carton Tags:</b> 1 tag per sealed box of Bits / Spare Blades in storage.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>4 Errors Found in Your CSV <span class="tag t-r">Fix</span></h3>
+      <div class="row"><span>Duplicate <code>00005553</code></span><span class="mono">Rows 7 &amp; 14</span></div>
+      <div class="row"><span>Duplicate <code>000277</code></span><span class="mono">Rows 33 &amp; 34</span></div>
+      <div class="row"><span>Duplicate <code>000568</code></span><span class="mono">Rows 323 &amp; 324</span></div>
+      <div class="row"><span>Typo <code>00090</code> &amp; Tape SKU</span><span class="mono">Row 246 / 522–552</span></div>
+    </div>`
+};
+
+function renderNotes() {
+  const body = document.getElementById('notesBody');
+  body.innerHTML = currentNoteTab === 'current' ? modNotes[currentMod] : staticNotes[currentNoteTab];
+}
+
+document.querySelectorAll('.ntab').forEach(b => {
+  b.onclick = () => {
+    currentNoteTab = b.dataset.ntab;
+    document.querySelectorAll('.ntab').forEach(x => x.classList.toggle('on', x === b));
+    renderNotes();
+  };
+});
+
+// ================= UTILITY BUTTONS =================
+document.getElementById('btnExplain').onclick = e => {
+  explanationsOn = !explanationsOn;
+  document.getElementById('workspace').classList.toggle('with-notes', explanationsOn);
+  e.target.classList.toggle('exp-on', explanationsOn);
+  e.target.textContent = 'Explanations: ' + (explanationsOn ? 'On' : 'Off');
+  if (explanationsOn) renderNotes();
+  setTimeout(resizeStage, 50);
+};
+
+document.getElementById('btnBeams').onclick = e => {
+  beamsOn = !beamsOn;
+  world.traverse(o => { if (o.userData.isCone) o.visible = beamsOn; });
+  e.target.textContent = 'Beams: ' + (beamsOn ? 'On' : 'Off');
+};
+
+document.getElementById('btnLabels').onclick = e => {
+  labelsOn = !labelsOn;
+  world.traverse(o => { if (o.userData.isLabel) o.visible = labelsOn; });
+  e.target.textContent = 'Labels: ' + (labelsOn ? 'On' : 'Off');
+};
+
+// Keyboard presenter shortcuts (1-5 modules, E notes, B beams, L labels)
+window.addEventListener('keydown', e => {
+  const map = { '1': 'floors', '2': 'col', '3': 'flat', '4': 'door', '5': 'compare' };
+  if (map[e.key]) selectMod(map[e.key]);
+  if (e.key.toLowerCase() === 'e') document.getElementById('btnExplain').click();
+  if (e.key.toLowerCase() === 'b') document.getElementById('btnBeams').click();
+  if (e.key.toLowerCase() === 'l') document.getElementById('btnLabels').click();
+});
+
+// Click to inspect
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const pill = document.getElementById('inspectPill');
+renderer.domElement.addEventListener('click', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(world.children, true)
+    .filter(h => h.object.userData.name && !h.object.userData.isCone && !h.object.userData.isLabel);
+  if (hits.length) {
+    pill.style.display = 'block';
+    pill.innerHTML = `<b>${hits[0].object.userData.name}</b>`;
+  } else {
+    pill.style.display = 'none';
+  }
+});
+
+// Resize & Render
+function resizeStage() {
+  const w = host.clientWidth || 400;
+  const h = host.clientHeight || 300;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resizeStage);
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+selectMod('floors');
+resizeStage();
+animate();
+</script>
+</body>
+</html>
