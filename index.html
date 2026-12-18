@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Demo Presentation — All RFID Stations (Separate &amp; Together)</title>
+<title>Demo Presentation — All RFID Stations (Separate Floors)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <style>
@@ -34,13 +34,14 @@
 <body>
 <div class="shell">
   <header>
-    <div class="title">Demo <span>Presentation</span> — Stations (Separate &amp; Together)</div>
+    <div class="title">Demo <span>Presentation</span> — RFID Stations</div>
     <div class="bar" id="modTabs">
       <button data-mod="desk" class="m-on">1. Front Desk (Model 2)</button>
       <button data-mod="door">2. Doorway Portal</button>
       <button data-mod="stairs">3. Stairs Portal</button>
       <button data-mod="unload">4. Upstairs Unloading</button>
-      <button data-mod="all">5. All Together</button>
+      <button data-mod="allDown">5. All Downstairs</button>
+      <button data-mod="allUp">6. All Upstairs</button>
     </div>
     <div class="bar">
       <button id="btnWalls" class="on">Walls &amp; Shelves: On</button>
@@ -91,7 +92,6 @@ const measureGroup = new THREE.Group();
 scene.add(world);
 
 let currentMod = 'desk';
-let togetherMode = 'stacked'; // 'stacked' | 'side'
 let showWalls = true, showBeams = true, showCables = true, showLabels = true, showMeasures = true;
 
 function clearAll() {
@@ -222,9 +222,9 @@ function addAntennaWithBeam(pos, tgt, len, deg, color, name, shortLbl) {
   beamGroup.add(bg);
 }
 
-function addIRGate(p1, p2, labelTxt, ox = 0, oy = 0, oz = 0) {
-  const v1 = new THREE.Vector3(p1[0] + ox, p1[1] + oy, p1[2] + oz);
-  const v2 = new THREE.Vector3(p2[0] + ox, p2[1] + oy, p2[2] + oz);
+function addIRGate(p1, p2, labelTxt) {
+  const v1 = new THREE.Vector3(...p1);
+  const v2 = new THREE.Vector3(...p2);
   const dist = v1.distanceTo(v2);
   const mid = v1.clone().lerp(v2, 0.5);
   const beam = new THREE.Mesh(
@@ -238,161 +238,155 @@ function addIRGate(p1, p2, labelTxt, ox = 0, oy = 0, oz = 0) {
   addSprite(rfidGroup, 'IR GATE', mid.x, mid.y + 8, mid.z, '#fda4af', 44);
 }
 
-// ================= STATION BUILDERS (REUSABLE AT OFFSET OX, OY, OZ) =================
-function buildDownstairsRoomShell(ox = 0, oy = 0, oz = 0, opac = 0.25) {
+// ================= ROOM SHELLS & STATION BUILDERS =================
+function buildDownstairsRoomShell(opac = 0.25) {
   const W = 475, D = 375, H = 110;
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, transparent: opac < 1, opacity: opac < 1 ? 0.6 : 1 }));
-  fl.rotation.x = -Math.PI / 2; fl.position.set(ox, oy, oz); fl.receiveShadow = true; wallsGroup.add(fl);
+  fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; wallsGroup.add(fl);
   const wCol = 0xf8fafc;
-  addBox(wallsGroup, W, H, 6, wCol, ox, oy + H / 2, oz - D / 2, 'Downstairs North Wall', opac);
-  addBox(wallsGroup, 310.5, H, 6, wCol, ox - 82.25, oy + H / 2, oz + D / 2, 'Downstairs South Wall (L)', opac);
-  addBox(wallsGroup, 94.5, H, 6, wCol, ox + 190.25, oy + H / 2, oz + D / 2, 'Downstairs South Wall (R)', opac);
-  addBox(wallsGroup, 6, H, D, wCol, ox - W / 2, oy + H / 2, oz, 'Downstairs West Wall', opac);
-  addBox(wallsGroup, 6, H, D, wCol, ox + W / 2, oy + H / 2, oz, 'Downstairs East Wall', opac);
-  // Displays & Gondolas context
-  addBox(wallsGroup, 310, 72, 8, 0x3b82f6, ox - 82, oy + 36, oz + D / 2 - 10, 'South Flat Display (310″)', opac + 0.2);
-  addBox(wallsGroup, 8, 72, D, 0x3b82f6, ox - W / 2 + 10, oy + 36, oz, 'West Flat Display (375″)', opac + 0.2);
-  addBox(wallsGroup, 115, 72, 8, 0x3b82f6, ox - 180, oy + 36, oz - D / 2 + 10, 'North Flat Display (115″)', opac + 0.2);
-  addBox(wallsGroup, 92, 72, 140, 0xe2e8f0, ox + 191, oy + 36, oz - 115, 'Toilet (NE)', opac + 0.15);
+  addBox(wallsGroup, W, H, 6, wCol, 0, H / 2, -D / 2, 'Downstairs North Wall', opac);
+  addBox(wallsGroup, 310.5, H, 6, wCol, -82.25, H / 2, D / 2, 'Downstairs South Wall (L)', opac);
+  addBox(wallsGroup, 94.5, H, 6, wCol, 190.25, H / 2, D / 2, 'Downstairs South Wall (R)', opac);
+  addBox(wallsGroup, 6, H, D, wCol, -W / 2, H / 2, 0, 'Downstairs West Wall', opac);
+  addBox(wallsGroup, 6, H, D, wCol, W / 2, H / 2, 0, 'Downstairs East Wall', opac);
+
+  addBox(wallsGroup, 310, 72, 8, 0x3b82f6, -82, 36, D / 2 - 10, 'South Flat Display (310″)', opac + 0.2);
+  addBox(wallsGroup, 8, 72, D, 0x3b82f6, -W / 2 + 10, 36, 0, 'West Flat Display (375″)', opac + 0.2);
+  addBox(wallsGroup, 115, 72, 8, 0x3b82f6, -180, 36, -D / 2 + 10, 'North Flat Display (115″)', opac + 0.2);
+  addBox(wallsGroup, 92, 72, 140, 0xe2e8f0, 191, 36, -115, 'Toilet (NE)', opac + 0.15);
   [[-160, -85], [-160, 80], [-76, -85], [-76, 80]].forEach(([gx, gz]) => {
-    addBox(wallsGroup, 36, 50, 116, 0x8b5cf6, ox + gx, oy + 25, oz + gz, 'Downstairs Gondola (Handheld)', opac + 0.15);
+    addBox(wallsGroup, 36, 50, 116, 0x8b5cf6, gx, 25, gz, 'Downstairs Gondola (Handheld)', opac + 0.15);
   });
 }
 
-function buildStationFrontDesk(ox = 0, oy = 0, oz = 0, includeReader = true) {
+function buildStationFrontDesk(includeReader = true) {
   const CX = 100.5, CZ = 92;
-  addBox(world, 134, 36, 36, 0xf59e0b, ox + CX, oy + 18, oz + CZ, 'Front Desk — 134″ × 36″');
-  addBox(world, 134, 4, 40, 0x78350f, ox + CX, oy + 38, oz + CZ, 'Counter Top (Y=40″)');
-  addBox(world, 18, 14, 2, 0x1e293b, ox + CX - 48, oy + 49, oz + CZ - 10, 'POS Terminal');
-  addBox(world, 16, 12, 0.5, 0x38bdf8, ox + CX - 48, oy + 49, oz + CZ - 8.5, 'POS Screen', 1, 0x38bdf8);
+  addBox(world, 134, 36, 36, 0xf59e0b, CX, 18, CZ, 'Front Desk — 134″ × 36″');
+  addBox(world, 134, 4, 40, 0x78350f, CX, 38, CZ, 'Counter Top (Y=40″)');
+  addBox(world, 18, 14, 2, 0x1e293b, CX - 48, 49, CZ - 10, 'POS Terminal');
+  addBox(world, 16, 12, 0.5, 0x38bdf8, CX - 48, 49, CZ - 8.5, 'POS Screen', 1, 0x38bdf8);
 
   const readX = CX - 6, readZ = 94, bagX = CX + 34, bagZ = 94;
-  addBox(world, 26, 0.4, 20, 0x94a3b8, ox + readX, oy + 40.15, oz + readZ, '<b>RF Shield Foil Plate</b> (stops underside/floor bleed)');
+  addBox(world, 26, 0.4, 20, 0x94a3b8, readX, 40.15, readZ, '<b>RF Shield Foil Plate</b> (stops underside/floor bleed)');
   const rMat = new THREE.Mesh(new THREE.PlaneGeometry(24, 18), new THREE.MeshBasicMaterial({ map: makeMatTex('READ ZONE 24×18″', '3″ Grid · POS-Gated', 'rgba(16,185,129,1)', false), transparent: true, depthWrite: false }));
-  rMat.rotation.x = -Math.PI / 2; rMat.position.set(ox + readX, oy + 40.35, oz + readZ);
+  rMat.rotation.x = -Math.PI / 2; rMat.position.set(readX, 40.35, readZ);
   rMat.userData.name = '<b>Read Zone (24″×18″)</b><br>POS-triggered 3–5s window'; world.add(rMat);
 
   const bMat = new THREE.Mesh(new THREE.PlaneGeometry(24, 18), new THREE.MeshBasicMaterial({ map: makeMatTex('SIDE BAG ZONE', 'Out of Beam', 'rgba(249,115,22,1)', true), transparent: true, depthWrite: false }));
-  bMat.rotation.x = -Math.PI / 2; bMat.position.set(ox + bagX, oy + 40.35, oz + bagZ);
+  bMat.rotation.x = -Math.PI / 2; bMat.position.set(bagX, 40.35, bagZ);
   bMat.userData.name = '<b>Side Bag Zone</b><br>Slide confirmed items sideways here'; world.add(bMat);
 
-  [[-6, -4], [0, -4], [6, -4], [0, 4]].forEach(([dx, dz], i) => addBox(world, 2.5, 2.5, 2.5, 0xfacc15, ox + readX + dx, oy + 41.6, oz + readZ + dz, `Tool ${i + 1} (Tag Up)`));
+  [[-6, -4], [0, -4], [6, -4], [0, 4]].forEach(([dx, dz], i) => addBox(world, 2.5, 2.5, 2.5, 0xfacc15, readX + dx, 41.6, readZ + dz, `Tool ${i + 1} (Tag Up)`));
 
-  // Rear Arch + Antenna (Model 2)
-  addBox(rfidGroup, 2, 28, 2, 0x64748b, ox + readX, oy + 54, oz + CZ - 19, 'Rear Arch Post (behind counter)');
-  addBox(rfidGroup, 2, 2, 22, 0x64748b, ox + readX, oy + 68, oz + CZ - 8, 'Overhead Boom (Y=66″)');
-  const antPos = [ox + readX, oy + 66, oz + readZ];
-  const antTgt = [ox + readX, oy + 40, oz + readZ];
+  addBox(rfidGroup, 2, 28, 2, 0x64748b, readX, 54, CZ - 19, 'Rear Arch Post (behind counter)');
+  addBox(rfidGroup, 2, 2, 22, 0x64748b, readX, 68, CZ - 8, 'Overhead Boom (Y=66″)');
+  const antPos = [readX, 66, readZ];
+  const antTgt = [readX, 40, readZ];
   addAntennaWithBeam(antPos, antTgt, 26, 58, 0x06b6d4, '<b>R1-Desk (Model 2)</b><br>9 dBi @ <b>13 dBm</b> (22 dBm EIRP)<br>26″ above counter, 90° straight down<br>POS-triggered (3–5s) + Shielded Mat', 'R1-Desk');
 
-  const r1Pos = [ox + 85, oy + 104, oz + 145];
+  const r1Pos = [85, 104, 145];
   if (includeReader) addReaderBox('READER 1 (SE)', r1Pos, 0x06b6d4, '3/4 (Door x2 + Desk)');
   addReaderAndCable(r1Pos, antPos, 0x06b6d4, 'R1', 'R1-Desk', 'arc');
 
-  addMeasure([ox + readX - 22, oy + 40, oz + readZ], [ox + readX - 22, oy + 66, oz + readZ], '26″ clear', 0xfbbf24, 0, 52);
-  addSprite(world, 'FRONT DESK (MODEL 2)', ox + CX, oy + 82, oz + CZ - 14, '#fbbf24', 86);
+  addMeasure([readX - 22, 40, readZ], [readX - 22, 66, readZ], '26″ clear', 0xfbbf24, 0, 52);
+  addSprite(world, 'FRONT DESK (MODEL 2)', CX, 82, CZ - 14, '#fbbf24', 86);
 }
 
-function buildStationDoor(ox = 0, oy = 0, oz = 0, includeReader = true) {
+function buildStationDoor(includeReader = true) {
   const DX = 108, DZ = 187.5;
-  addBox(world, 70, 2, 38, 0x10b981, ox + DX, oy + 1, oz + DZ + 6, 'Entrance Door (70″ Opening)');
-  addBox(world, 4, 84, 6, 0x334155, ox + 73, oy + 42, oz + DZ, 'Door Frame Left');
-  addBox(world, 4, 84, 6, 0x334155, ox + 143, oy + 42, oz + DZ, 'Door Frame Right');
-  addBox(world, 14, 68, 14, 0x0ea5e9, ox + DX, oy + 34, oz + DZ - 14, 'Customer crossing Door Portal');
+  addBox(world, 70, 2, 38, 0x10b981, DX, 1, DZ + 6, 'Entrance Door (70″ Opening)');
+  addBox(world, 4, 84, 6, 0x334155, 73, 42, DZ, 'Door Frame Left');
+  addBox(world, 4, 84, 6, 0x334155, 143, 42, DZ, 'Door Frame Right');
+  addBox(world, 14, 68, 14, 0x0ea5e9, DX, 34, DZ - 14, 'Customer crossing Door Portal');
 
-  const r1Pos = [ox + 85, oy + 104, oz + 145];
+  const r1Pos = [85, 104, 145];
   if (includeReader) addReaderBox('READER 1 (SE)', r1Pos, 0x06b6d4, '3/4 (Door x2 + Desk)');
 
-  const topPos = [ox + DX, oy + 100, oz + 178];
-  const sidePos = [ox + 75, oy + 60, oz + 178];
-  addAntennaWithBeam(topPos, [ox + DX, oy + 28, oz + 165], 84, 62, 0x06b6d4, '<b>R1-DoorTop</b><br>9 dBi @ <b>24 dBm</b>, 45° down<br>IR/Contact Gated (Direction A)', 'DoorTop');
-  addAntennaWithBeam(sidePos, [ox + 143, oy + 48, oz + 178], 72, 62, 0x06b6d4, '<b>R1-DoorSide</b><br>9 dBi @ <b>22 dBm</b> on Y=60″ Frame<br>Cross-threshold read (Direction B)', 'DoorSide');
+  const topPos = [DX, 100, 178];
+  const sidePos = [75, 60, 178];
+  addAntennaWithBeam(topPos, [DX, 28, 165], 84, 62, 0x06b6d4, '<b>R1-DoorTop</b><br>9 dBi @ <b>24 dBm</b>, 45° down<br>IR/Contact Gated (Direction A)', 'DoorTop');
+  addAntennaWithBeam(sidePos, [143, 48, 178], 72, 62, 0x06b6d4, '<b>R1-DoorSide</b><br>9 dBi @ <b>22 dBm</b> on Y=60″ Frame<br>Cross-threshold read (Direction B)', 'DoorSide');
 
   addReaderAndCable(r1Pos, topPos, 0x06b6d4, 'R1', 'DoorTop', 'arc');
   addReaderAndCable(r1Pos, sidePos, 0x06b6d4, 'R1', 'DoorSide', 'drop');
-  addIRGate([75, 36, 182], [141, 36, 182], 'Door IR/Contact Gate', ox, oy, oz);
-  addMeasure([ox + 73, oy + 4, oz + 196], [ox + 143, oy + 4, oz + 196], '70" DOOR', 0x34d399, 8, 56);
+  addIRGate([75, 36, 182], [141, 36, 182], 'Door IR/Contact Gate');
+  addMeasure([73, 4, 196], [143, 4, 196], '70" DOOR', 0x34d399, 8, 56);
 }
 
-function buildStationStairs(ox = 0, oy = 0, oz = 0) {
-  addBox(world, 50, 6, 70, 0x94a3b8, ox + 212.5, oy + 3, oz + 92, 'East-Wall Stairs (50″ wide)');
-  for (let i = 0; i < 6; i++) addBox(world, 50, 6, 10, 0x64748b, ox + 212.5, oy + 4 + i * 6, oz + 122 - i * 10, `Step ${i + 1}`);
-  addBox(world, 3, 68, 3, 0x64748b, ox + 189, oy + 34, oz + 112, 'Stair Handrail Post (for Stairs-W)');
+function buildStationStairs() {
+  addBox(world, 50, 6, 70, 0x94a3b8, 212.5, 3, 92, 'East-Wall Stairs (50″ wide)');
+  for (let i = 0; i < 6; i++) addBox(world, 50, 6, 10, 0x64748b, 212.5, 4 + i * 6, 122 - i * 10, `Step ${i + 1}`);
+  addBox(world, 3, 68, 3, 0x64748b, 189, 34, 112, 'Stair Handrail Post (for Stairs-W)');
 
-  const r2Pos = [ox + 195, oy + 104, oz + 92];
+  const r2Pos = [195, 104, 92];
   addReaderBox('READER 2 (STAIRS)', r2Pos, 0x10b981, '2/4 (Staggered Stairs Portal)');
 
-  const stE = [ox + 234, oy + 60, oz + 72];
-  const stW = [ox + 189, oy + 60, oz + 112];
-  addAntennaWithBeam(stE, [ox + 189, oy + 60, oz + 112], 56, 64, 0x10b981, '<b>R2-StairsEast</b><br>9 dBi @ <b>20 dBm</b>, Y=60″<br>Low power clears Desk 20″ away • Direction A', 'Stairs-E');
-  addAntennaWithBeam(stW, [ox + 234, oy + 60, oz + 72], 56, 64, 0x10b981, '<b>R2-StairsWest</b><br>9 dBi @ <b>20 dBm</b> on Handrail Post<br>Direction B (Up vs Down)', 'Stairs-W');
+  const stE = [234, 60, 72];
+  const stW = [189, 60, 112];
+  addAntennaWithBeam(stE, [189, 60, 112], 56, 64, 0x10b981, '<b>R2-StairsEast</b><br>9 dBi @ <b>20 dBm</b>, Y=60″<br>Low power clears Desk 20″ away • Direction A', 'Stairs-E');
+  addAntennaWithBeam(stW, [234, 60, 72], 56, 64, 0x10b981, '<b>R2-StairsWest</b><br>9 dBi @ <b>20 dBm</b> on Handrail Post<br>Direction B (Up vs Down)', 'Stairs-W');
 
   addReaderAndCable(r2Pos, stE, 0x10b981, 'R2', 'Stairs-E', 'drop');
   addReaderAndCable(r2Pos, stW, 0x10b981, 'R2', 'Stairs-W', 'drop');
-  addIRGate([189, 36, 92], [235, 36, 92], 'Stairs IR Beam Gate', ox, oy, oz);
-  addMeasure([ox + 187.5, oy + 42, oz + 92], [ox + 237.5, oy + 42, oz + 92], '50" STAIRS', 0xe2e8f0, 8, 58);
+  addIRGate([189, 36, 92], [235, 36, 92], 'Stairs IR Beam Gate');
+  addMeasure([187.5, 42, 92], [237.5, 42, 92], '50" STAIRS', 0xe2e8f0, 8, 58);
 }
 
-function buildUpstairsShell(ox = 0, oy = 0, oz = 0, opac = 0.28) {
+function buildUpstairsShell(opac = 0.26) {
   const UW = 352, UD = 370, UH = 120;
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(UW, UD), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, transparent: true, opacity: opac < 1 ? 0.48 : 1 }));
-  fl.rotation.x = -Math.PI / 2; fl.position.set(ox, oy, oz); fl.receiveShadow = true; wallsGroup.add(fl);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(UW, UD), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, transparent: opac < 1, opacity: opac < 1 ? 0.52 : 1 }));
+  fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; wallsGroup.add(fl);
   const wCol = 0xf8fafc;
-  addBox(wallsGroup, UW, UH, 6, wCol, ox, oy + UH / 2, oz - UD / 2, 'Upstairs North Wall', opac);
-  addBox(wallsGroup, UW, UH, 6, wCol, ox, oy + UH / 2, oz + UD / 2, 'Upstairs South Wall', opac);
-  addBox(wallsGroup, 6, UH, UD, wCol, ox - UW / 2, oy + UH / 2, oz, 'Upstairs West Wall', opac);
-  addBox(wallsGroup, 6, UH, UD, wCol, ox + UW / 2, oy + UH / 2, oz, 'Upstairs East Wall', opac);
-  // Offices NW
-  addBox(wallsGroup, 120, 80, 100, 0xcbd5e1, ox - 116, oy + 40, oz - 135, 'Office 1', opac + 0.15);
-  addBox(wallsGroup, 120, 80, 100, 0xcbd5e1, ox - 116, oy + 40, oz - 35, 'Office 2', opac + 0.15);
-  // L-display & South/North/East shelves (East split around Stairs Landing!)
-  addBox(wallsGroup, 8, 72, 140, 0x3b82f6, ox - UW / 2 + 10, oy + 36, oz + 115, 'Upstairs West L-Display (140″)', opac + 0.2);
-  addBox(wallsGroup, 120, 72, 8, 0x3b82f6, ox - 116, oy + 36, oz + 45, 'Upstairs L-Return (120″)', opac + 0.2);
-  addBox(wallsGroup, 180, 72, 8, 0x3b82f6, ox - 88, oy + 36, oz + UD / 2 - 10, 'Upstairs South Flat Display (180″)', opac + 0.2);
-  addBox(wallsGroup, 172, 72, 20, 0xf59e0b, ox + 86, oy + 36, oz + UD / 2 - 14, 'Upstairs South Box-Stacking (172″)', opac + 0.2);
-  addBox(wallsGroup, 202, 72, 20, 0xf59e0b, ox + 75, oy + 36, oz - UD / 2 + 14, 'Upstairs North Box-Stacking (202″)', opac + 0.2);
-  addBox(wallsGroup, 20, 72, 140, 0xf59e0b, ox + UW / 2 - 14, oy + 36, oz - 115, 'East Boxes N (clear of landing)', opac + 0.2);
-  addBox(wallsGroup, 20, 72, 140, 0xf59e0b, ox + UW / 2 - 14, oy + 36, oz + 115, 'East Boxes S (clear of landing)', opac + 0.2);
-  // Stairs Landing
-  addBox(wallsGroup, 50, 6, 50, 0x94a3b8, ox + 141, oy + 3, oz, 'Upstairs Stairs Landing', opac + 0.3);
-  // Centre Units resized slightly to clear stairs
-  addBox(wallsGroup, 110, 70, 44, 0x8b5cf6, ox + 36, oy + 35, oz - 88, 'Centre Unit 1 (Handheld)', opac + 0.15);
-  addBox(wallsGroup, 110, 70, 44, 0x8b5cf6, ox + 36, oy + 35, oz - 10, 'Centre Unit 2 (Handheld)', opac + 0.15);
+  addBox(wallsGroup, UW, UH, 6, wCol, 0, UH / 2, -UD / 2, 'Upstairs North Wall', opac);
+  addBox(wallsGroup, UW, UH, 6, wCol, 0, UH / 2, UD / 2, 'Upstairs South Wall', opac);
+  addBox(wallsGroup, 6, UH, UD, wCol, -UW / 2, UH / 2, 0, 'Upstairs West Wall', opac);
+  addBox(wallsGroup, 6, UH, UD, wCol, UW / 2, UH / 2, 0, 'Upstairs East Wall', opac);
+
+  addBox(wallsGroup, 120, 80, 100, 0xcbd5e1, -116, 40, -135, 'Office 1', opac + 0.15);
+  addBox(wallsGroup, 120, 80, 100, 0xcbd5e1, -116, 40, -35, 'Office 2', opac + 0.15);
+  addBox(wallsGroup, 8, 72, 140, 0x3b82f6, -UW / 2 + 10, 36, 115, 'Upstairs West L-Display (140″)', opac + 0.2);
+  addBox(wallsGroup, 120, 72, 8, 0x3b82f6, -116, 36, 45, 'Upstairs L-Return (120″)', opac + 0.2);
+  addBox(wallsGroup, 180, 72, 8, 0x3b82f6, -88, 36, UD / 2 - 10, 'Upstairs South Flat Display (180″)', opac + 0.2);
+  addBox(wallsGroup, 172, 72, 20, 0xf59e0b, 86, 36, UD / 2 - 14, 'Upstairs South Box-Stacking (172″)', opac + 0.2);
+  addBox(wallsGroup, 202, 72, 20, 0xf59e0b, 75, 36, -UD / 2 + 14, 'Upstairs North Box-Stacking (202″)', opac + 0.2);
+  addBox(wallsGroup, 20, 72, 140, 0xf59e0b, UW / 2 - 14, 36, -115, 'East Boxes N (clear of landing)', opac + 0.2);
+  addBox(wallsGroup, 20, 72, 140, 0xf59e0b, UW / 2 - 14, 36, 115, 'East Boxes S (clear of landing)', opac + 0.2);
+
+  addBox(wallsGroup, 50, 6, 50, 0x94a3b8, 141, 3, 0, 'Upstairs Stairs Landing', opac + 0.35);
+  addSprite(wallsGroup, 'STAIRS LANDING', 141, 28, 0, '#e2e8f0', 82);
+  addBox(wallsGroup, 110, 70, 44, 0x8b5cf6, 36, 35, -88, 'Centre Unit 1 (Handheld)', opac + 0.15);
+  addBox(wallsGroup, 110, 70, 44, 0x8b5cf6, 36, 35, -10, 'Centre Unit 2 (Handheld)', opac + 0.15);
 }
 
-function buildStationUnload(ox = 0, oy = 0, oz = 0) {
-  // Southern Empty Space: X = -8, Z = +112 (72" x 36" Deck, Y=36" top)
+function buildStationUnload() {
   const UX = -8, UZ = 112;
-  addBox(world, 72, 34, 36, 0x475569, ox + UX, oy + 17, oz + UZ, '<b>Upstairs Unloading &amp; Tagging Deck</b><br>72″ × 36″ in Southern empty space (X=-8″, Z=+112″)');
-  addBox(world, 74, 2, 38, 0x1e293b, ox + UX, oy + 35, oz + UZ, 'Unloading Deck Surface (Y=36″)');
+  addBox(world, 72, 34, 36, 0x475569, UX, 17, UZ, '<b>Upstairs Unloading &amp; Tagging Deck</b><br>72″ × 36″ in Southern empty space (X=-8″, Z=+112″)');
+  addBox(world, 74, 2, 38, 0x1e293b, UX, 35, UZ, 'Unloading Deck Surface (Y=36″)');
 
-  // Shielded Check-In Mat (36" x 24") + Staged Ready Side
-  addBox(world, 38, 0.4, 26, 0x94a3b8, ox + UX - 14, oy + 36.15, oz + UZ, '<b>RF Shield Foil Plate</b> under Unloading Mat');
+  addBox(world, 38, 0.4, 26, 0x94a3b8, UX - 14, 36.15, UZ, '<b>RF Shield Foil Plate</b> under Unloading Mat');
   const uMat = new THREE.Mesh(new THREE.PlaneGeometry(36, 24), new THREE.MeshBasicMaterial({ map: makeMatTex('UNLOADING MAT 36×24″', 'Inbound Check-In', 'rgba(168,85,247,1)', false), transparent: true, depthWrite: false }));
-  uMat.rotation.x = -Math.PI / 2; uMat.position.set(ox + UX - 14, oy + 36.4, oz + UZ);
+  uMat.rotation.x = -Math.PI / 2; uMat.position.set(UX - 14, 36.4, UZ);
   uMat.userData.name = '<b>Unloading Check-In Mat (36″×24″)</b><br>Logs incoming cartons &amp; newly tagged tools'; world.add(uMat);
 
-  // Sample Cartons on Mat
-  addBox(world, 16, 14, 14, 0xfacc15, ox + UX - 14, oy + 43.5, oz + UZ, 'Inbound Box on Check-In Mat');
-  addBox(world, 14, 12, 12, 0xf59e0b, ox + UX + 20, oy + 42.5, oz + UZ, 'Checked-In Box (Ready for Shelf)');
+  addBox(world, 16, 14, 14, 0xfacc15, UX - 14, 43.5, UZ, 'Inbound Box on Check-In Mat');
+  addBox(world, 14, 12, 12, 0xf59e0b, UX + 20, 42.5, UZ, 'Checked-In Box (Ready for Shelf)');
 
-  // Overhead Rear Arch + Side Cross-Fire Bracket
-  addBox(rfidGroup, 2, 40, 2, 0x64748b, ox + UX - 14, oy + 56, oz + UZ + 17, 'Unloading Rear Post');
-  addBox(rfidGroup, 2, 2, 19, 0x64748b, ox + UX - 14, oy + 76, oz + UZ + 8, 'Overhead Boom (Y=74″)');
-  addBox(rfidGroup, 2, 14, 2, 0x64748b, ox + UX - 35, oy + 42, oz + UZ, 'Side Bracket Post (Y=48″)');
+  addBox(rfidGroup, 2, 40, 2, 0x64748b, UX - 14, 56, UZ + 17, 'Unloading Rear Post');
+  addBox(rfidGroup, 2, 2, 19, 0x64748b, UX - 14, 76, UZ + 8, 'Overhead Boom (Y=74″)');
+  addBox(rfidGroup, 2, 14, 2, 0x64748b, UX - 35, 42, UZ, 'Side Bracket Post (Y=48″)');
 
-  const r3Pos = [ox + UX - 2, oy + 104, oz + UZ + 8];
+  const r3Pos = [UX - 2, 104, UZ + 8];
   addReaderBox('READER 3 (UNLOAD)', r3Pos, 0xa855f7, '2/4 (Overhead + Side Cross-Fire)');
 
-  const uTop = [ox + UX - 14, oy + 74, oz + UZ];
-  const uSide = [ox + UX - 35, oy + 48, oz + UZ];
-  addAntennaWithBeam(uTop, [ox + UX - 14, oy + 36, oz + UZ], 38, 62, 0xa855f7, '<b>R3-UnloadTop</b><br>9 dBi @ <b>16 dBm</b>, Y=74″<br>Reads downward onto shielded mat', 'UnloadTop');
-  addAntennaWithBeam(uSide, [ox + UX - 4, oy + 44, oz + UZ], 34, 62, 0xa855f7, '<b>R3-UnloadSide</b><br>9 dBi @ <b>16 dBm</b>, Y=48″<br>Cross-fires tall boxes horizontally', 'UnloadSide');
+  const uTop = [UX - 14, 74, UZ];
+  const uSide = [UX - 35, 48, UZ];
+  addAntennaWithBeam(uTop, [UX - 14, 36, UZ], 38, 62, 0xa855f7, '<b>R3-UnloadTop</b><br>9 dBi @ <b>16 dBm</b>, Y=74″<br>Reads downward onto shielded mat', 'UnloadTop');
+  addAntennaWithBeam(uSide, [UX - 4, 44, UZ], 34, 62, 0xa855f7, '<b>R3-UnloadSide</b><br>9 dBi @ <b>16 dBm</b>, Y=48″<br>Cross-fires tall boxes horizontally', 'UnloadSide');
 
   addReaderAndCable(r3Pos, uTop, 0xa855f7, 'R3', 'UnloadTop', 'arc');
   addReaderAndCable(r3Pos, uSide, 0xa855f7, 'R3', 'UnloadSide', 'drop');
-  addSprite(world, 'UNLOADING DECK (SOUTH)', ox + UX, oy + 90, oz + UZ, '#e9d5ff', 95);
-  addMeasure([ox + UX - 14, oy + 36, oz + UZ + 14], [ox + UX - 14, oy + 74, oz + UZ + 14], '38" throw', 0xe9d5ff, 0, 52);
+  addSprite(world, 'UNLOADING DECK (SOUTH)', UX, 90, UZ, '#e9d5ff', 95);
+  addMeasure([UX - 14, 36, UZ + 14], [UX - 14, 74, UZ + 14], '38" throw', 0xe9d5ff, 0, 52);
 }
 
 // ================= MODULE DISPATCH =================
@@ -421,22 +415,31 @@ function renderSubbar() {
   } else if (currentMod === 'unload') {
     items = [
       { txt: 'Deck 3D', on: true, click: () => setCam([80, 135, 235], [-8, 44, 112]) },
-      { txt: 'Upstairs Full', on: false, click: () => setCam([260, 280, 420], [0, 25, 0]) },
-      { txt: 'Top View', on: false, click: () => setCam([0, 560, 0.1], [0, 0, 0]) }
+      { txt: 'Side Cross-Fire', on: false, click: () => setCam([-8, 70, 200], [-8, 46, 112]) },
+      { txt: 'Top View', on: false, click: () => setCam([-8, 230, 112.1], [-8, 36, 112]) }
+    ];
+  } else if (currentMod === 'allDown') {
+    items = [
+      { txt: 'Downstairs 3D', on: true, click: () => setCam([290, 270, 460], [20, 35, 20]) },
+      { txt: 'Door & Desk', on: false, click: () => setCam([130, 145, 285], [130, 45, 115]) },
+      { txt: 'East Stairs', on: false, click: () => setCam([120, 130, 210], [210, 48, 92]) },
+      { txt: 'Top Plan', on: false, click: () => setCam([0, 640, 0.1], [0, 0, 0]) }
     ];
   } else {
     items = [
-      { txt: 'Stacked 2-Floor', on: togetherMode === 'stacked', cls: 'sub-on', click: () => { togetherMode = 'stacked'; buildModule(); } },
-      { txt: 'Side-by-Side', on: togetherMode === 'side', cls: 'sub-on', click: () => { togetherMode = 'side'; buildModule(); } },
-      { txt: 'Top Plan', on: false, click: () => { togetherMode === 'side' ? setCam([-20, 920, 0.1], [-20, 0, 0]) : setCam([0, 740, 0.1], [0, 0, 0]); } }
+      { txt: 'Upstairs 3D', on: true, click: () => setCam([260, 280, 430], [0, 30, 10]) },
+      { txt: 'Unloading Deck', on: false, click: () => setCam([80, 135, 235], [-8, 44, 112]) },
+      { txt: 'Stairs Landing', on: false, click: () => setCam([40, 120, 110], [141, 25, 0]) },
+      { txt: 'Top Plan', on: false, click: () => setCam([0, 620, 0.1], [0, 0, 0]) }
     ];
   }
   items.forEach(it => {
     const b = document.createElement('button');
-    b.className = it.cls ? (it.on ? it.cls : '') : (it.on ? 'm-on' : '');
+    b.className = it.on ? 'm-on' : '';
     b.textContent = it.txt;
     b.onclick = () => {
-      if (!it.cls) { sb.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'm-on'; }
+      sb.querySelectorAll('button').forEach(x => x.className = '');
+      b.className = 'm-on';
       it.click();
     };
     sb.appendChild(b);
@@ -454,55 +457,44 @@ function buildModule() {
   let leg = '';
 
   if (currentMod === 'desk') {
-    buildDownstairsRoomShell(0, 0, 0, 0.2);
-    buildStationFrontDesk(0, 0, 0, true);
+    buildDownstairsRoomShell(0.2);
+    buildStationFrontDesk(true);
     setCam([170, 125, 165], [105, 45, 92]);
     leg = `<div><b>1. Front Desk (Model 2)</b></div><div style="color:#6ee7b7">Y=66″ Rear Arch • 90° Straight Down • 13 dBm<br>RF Foil Shield + Side Bag Zone • 1.67 m to R1</div>`;
   } else if (currentMod === 'door') {
-    buildDownstairsRoomShell(0, 0, 0, 0.22);
-    buildStationDoor(0, 0, 0, true);
+    buildDownstairsRoomShell(0.22);
+    buildStationDoor(true);
     setCam([185, 115, 275], [105, 48, 170]);
     leg = `<div><b>2. Doorway Portal (70″)</b></div><div style="color:#7dd3fc">DoorTop (Y=100″, 24 dBm) + DoorSide (Y=60″, 22 dBm)<br>IR/Contact Gated • 1.03 m &amp; 1.43 m to R1</div>`;
   } else if (currentMod === 'stairs') {
-    buildDownstairsRoomShell(0, 0, 0, 0.22);
-    buildStationStairs(0, 0, 0);
+    buildDownstairsRoomShell(0.22);
+    buildStationStairs();
     setCam([120, 130, 210], [210, 48, 92]);
     leg = `<div><b>3. East-Wall Stairs Portal (50″)</b></div><div style="color:#6ee7b7">Staggered Stairs-E + Stairs-W (Y=60″, 20 dBm)<br>IR-Gated Up/Down Direction • 1.24 m &amp; 1.58 m to R2</div>`;
   } else if (currentMod === 'unload') {
-    buildUpstairsShell(0, 0, 0, 0.26);
-    buildStationUnload(0, 0, 0);
+    buildUpstairsShell(0.26);
+    buildStationUnload();
     setCam([80, 135, 235], [-8, 44, 112]);
     leg = `<div><b>4. Upstairs Unloading Deck (South)</b></div><div style="color:#e9d5ff">Southern Empty Space (X=-8″, Z=+112″)<br>Overhead Y=74″ + Side Y=48″ (16 dBm) • 0.80 m &amp; 1.74 m to R3</div>`;
+  } else if (currentMod === 'allDown') {
+    buildDownstairsRoomShell(0.25);
+    buildStationFrontDesk(true);
+    buildStationDoor(false);
+    buildStationStairs();
+    addSprite(world, 'DOWNSTAIRS (475″ × 375″)', 0, 124, -185, '#7dd3fc', 135);
+    setCam([290, 270, 460], [20, 35, 20]);
+    leg = `<div><b>5. All Downstairs Stations (5 Antennas)</b></div>
+      <div><span class="dot" style="background:#06b6d4"></span>R1: Door x2 + Front Desk Model 2 (3/4 ports)</div>
+      <div><span class="dot" style="background:#10b981"></span>R2: East Stairs Portal x2 (2/4 ports)</div>
+      <div style="color:#fde68a;margin-top:3px;">All cables ≤ 1.67 m • Gondolas &amp; Walls = Handheld</div>`;
   } else {
-    // 5. ALL TOGETHER
-    if (togetherMode === 'stacked') {
-      // Align East walls flush: Downstairs East Wall X=+237.5, Upstairs East Wall X=+176 => offset UX = +61.5, UY = +128!
-      buildDownstairsRoomShell(0, 0, 0, 0.22);
-      buildStationFrontDesk(0, 0, 0, true);
-      buildStationDoor(0, 0, 0, false);
-      buildStationStairs(0, 0, 0);
-      buildUpstairsShell(61.5, 128, 0, 0.22);
-      buildStationUnload(61.5, 128, 0);
-      addSprite(world, 'UPSTAIRS (Y=+128″)', 61.5, 260, -185, '#e9d5ff', 130);
-      addSprite(world, 'DOWNSTAIRS (Y=0″)', 0, 122, -185, '#7dd3fc', 130);
-      setCam([360, 340, 520], [50, 95, 40]);
-    } else {
-      const DX = -280, UX = 240;
-      buildDownstairsRoomShell(DX, 0, 0, 0.25);
-      buildStationFrontDesk(DX, 0, 0, true);
-      buildStationDoor(DX, 0, 0, false);
-      buildStationStairs(DX, 0, 0);
-      buildUpstairsShell(UX, 0, 0, 0.25);
-      buildStationUnload(UX, 0, 0);
-      addSprite(world, 'DOWNSTAIRS', DX, 125, -185, '#7dd3fc', 110);
-      addSprite(world, 'UPSTAIRS', UX, 135, -185, '#e9d5ff', 110);
-      setCam([-20, 560, 680], [-20, 20, 0]);
-    }
-    leg = `<div><b>5. Complete 2-Floor System (7 Antennas)</b></div>
-      <div><span class="dot" style="background:#06b6d4"></span>R1: Door x2 + Front Desk (3/4 ports)</div>
-      <div><span class="dot" style="background:#10b981"></span>R2: Stairs Portal x2 (2/4 ports)</div>
-      <div><span class="dot" style="background:#a855f7"></span>R3: Upstairs Unloading x2 (2/4 ports)</div>
-      <div style="color:#fde68a;margin-top:3px;">All cables ≤ 1.74 m • 1 spare ant + 5 spare ports</div>`;
+    buildUpstairsShell(0.28);
+    buildStationUnload();
+    addSprite(world, 'UPSTAIRS (352″ × 370″)', 0, 132, -185, '#e9d5ff', 135);
+    setCam([260, 280, 430], [0, 30, 10]);
+    leg = `<div><b>6. All Upstairs Floor (2 Antennas)</b></div>
+      <div><span class="dot" style="background:#a855f7"></span>R3: South Unloading Deck x2 (2/4 ports)</div>
+      <div style="color:#cbd5e1;margin-top:3px;">0.80 m &amp; 1.74 m cables • 2 spare ports on R3<br>All Upstairs Racks &amp; Units = Handheld</div>`;
   }
 
   document.getElementById('legendBox').innerHTML = leg;
