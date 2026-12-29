@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Demo Presentation — 4 Warehouses 3D Architecture</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0f172a; color: #e2e8f0; font-family: Inter, system-ui, Arial, sans-serif; overflow: hidden; }
+  .shell { display: grid; grid-template-rows: auto 1fr; height: 100vh; height: 100dvh; }
+  header { padding: 8px 14px; background: #020617; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 7px; align-items: center; z-index: 10; }
+  .title { font-size: 15px; font-weight: 700; }
+  .title span { color: #f59e0b; }
+  .bar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  button { border: 1px solid #334155; padding: 6px 11px; border-radius: 999px; cursor: pointer; font-weight: 700; font-size: 11.5px; background: #1e293b; color: #e2e8f0; transition: .14s; }
+  button:hover { background: #334155; }
+  button.on { background: #10b981; border-color: #10b981; color: #022c22; }
+  button.w-on { background: #f59e0b; border-color: #f59e0b; color: #111827; }
+  button.steel-on { background: #38bdf8; border-color: #38bdf8; color: #082f49; }
+  .stage { position: relative; width: 100%; height: 100%; min-height: 0; background: #0b1120; overflow: hidden; }
+  #canvasHost { width: 100%; height: 100%; touch-action: none; }
+  canvas { display: block; }
+  .subbar { position: absolute; left: 12px; top: 12px; background: rgba(2,6,23,.9); border: 1px solid #1e293b; padding: 7px 9px; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; z-index: 6; max-width: calc(100% - 24px); }
+  .legend { position: absolute; right: 12px; top: 12px; background: rgba(2,6,23,.92); border: 1px solid #334155; padding: 9px 12px; border-radius: 10px; font-size: 11.5px; line-height: 1.55; max-width: 300px; pointer-events: none; z-index: 5; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+  #info { position: absolute; left: 12px; bottom: 34px; background: rgba(15,23,42,.95); border: 1px solid #38bdf8; color: #fff; padding: 9px 12px; border-radius: 10px; display: none; z-index: 10; max-width: 330px; font-size: 12px; line-height: 1.45; }
+  .hint { position: absolute; left: 12px; bottom: 10px; background: rgba(0,0,0,.55); padding: 5px 9px; border-radius: 8px; font-size: 11px; color: #94a3b8; pointer-events: none; }
+  .credit { position: absolute; right: 14px; bottom: 10px; font-size: 11px; font-style: italic; color: rgba(226,232,240,.55); pointer-events: none; z-index: 4; }
+  @media(max-width:900px) { .legend { top: auto; bottom: 34px; right: 10px; font-size: 10px; max-width: 235px; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="title">Demo <span>Presentation</span> — 4 Warehouses (Structure &amp; Shelves)</div>
+    <div class="bar" id="whTabs">
+      <button data-wh="w1" class="w-on">1. Store ① (17.8×9.9m)</button>
+      <button data-wh="w2">2. Containers ② (×2)</button>
+      <button data-wh="w3">3. Containers ③ (×2)</button>
+      <button data-wh="w4">4. Warehouse ④ (2-Floor)</button>
+    </div>
+    <div class="bar">
+      <button id="btnWalls" class="on">Walls: On</button>
+      <button id="btnShelves" class="on">Shelves: On</button>
+      <button id="btnSteel">Highlight Steel: Off</button>
+      <button id="btnLabels" class="on">Labels: On</button>
+      <button id="btnMeasures" class="on">Measurements: On</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="subbar" id="subbar"></div>
+    <div class="legend" id="legendBox"></div>
+    <div id="canvasHost"></div>
+    <div id="info"></div>
+    <div class="hint">Click any Wall, Container, or Rack to see exact dimensions &amp; material</div>
+    <div class="credit">Presented by Matthew Kesete</div>
+  </main>
+</div>
+
+<script>
+// Scale: 10 units = 1 meter (so 1 unit = 10 cm)
+const M = 10;
+
+const host = document.getElementById('canvasHost');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1120);
+scene.fog = new THREE.Fog(0x0b1120, 600, 1600);
+
+const camera = new THREE.PerspectiveCamera(48, 1.6, 1, 3000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(180, 320, 220);
+sun.castShadow = true;
+scene.add(sun);
+
+const world = new THREE.Group();
+const floorGroup = new THREE.Group();
+const wallGroup = new THREE.Group();
+const shelfGroup = new THREE.Group();
+const measureGroup = new THREE.Group();
+scene.add(world);
+
+let currentWH = 'w1';
+let floorMode = { w1: 'down', w4: 'down' }; // 'down' | 'up'
+let showWalls = true, showShelves = true, highlightSteel = false, showLabels = true, showMeasures = true;
+
+function clearAll() {
+  [world, floorGroup, wallGroup, shelfGroup, measureGroup].forEach(g => {
+    while (g.children.length) g.remove(g.children.pop());
+  });
+  world.add(floorGroup, wallGroup, shelfGroup, measureGroup);
+  document.getElementById('info').style.display = 'none';
+}
+
+function addBox(parent, w, h, d, color, x, y, z, name = '', { opacity = 1, isSteel = false, metalness = 0.1, roughness = 0.7 } = {}) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, transparent: opacity < 1, opacity, metalness, roughness })
+  );
+  m.position.set(x, y, z);
+  m.castShadow = opacity === 1;
+  m.receiveShadow = true;
+  if (name) m.userData.name = name;
+  m.userData.isSteel = isSteel;
+  m.userData.baseColor = color;
+  parent.add(m);
+  return m;
+}
+
+function addSprite(parent, text, x, y, z, color = '#fff', scaleW = 36, kind = 'isLabel', bg = 'rgba(2,6,23,0.86)') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 124);
+  ctx.fillStyle = color; ctx.font = 'bold 38px Arial'; ctx.textAlign = 'center';
+  ctx.fillText(text, 256, 78);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  spr.scale.set(scaleW, scaleW * 0.25, 1);
+  spr.position.set(x, y, z);
+  spr.userData[kind] = true;
+  parent.add(spr);
+  return spr;
+}
+
+function addMeasure(p1, p2, text, color = 0xfbbf24, offsetY = 3, scaleW = 28) {
+  const v1 = new THREE.Vector3(...p1), v2 = new THREE.Vector3(...p2);
+  measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([v1, v2]), new THREE.LineBasicMaterial({ color })));
+  [v1, v2].forEach(v => {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 8), new THREE.MeshBasicMaterial({ color }));
+    dot.position.copy(v);
+    measureGroup.add(dot);
+  });
+  const mid = v1.clone().lerp(v2, 0.5);
+  addSprite(measureGroup, text, mid.x, mid.y + offsetY, mid.z, '#' + color.toString(16).padStart(6, '0'), scaleW, 'isMeasure', 'rgba(15,23,42,0.92)');
+}
+
+// Reusable Steel Rack Builder (dimensions in meters -> converted by *M)
+function buildSteelRack(xM, zM, lenM, depM, orient = 'z', tiers = 4, heightM = 2.2, labelTxt = '') {
+  const w = (orient === 'x' ? lenM : depM) * M;
+  const d = (orient === 'z' ? lenM : depM) * M;
+  const h = heightM * M;
+  const x = xM * M, z = zM * M;
+
+  // Steel shelf decks
+  for (let t = 0; t < tiers; t++) {
+    const y = (0.25 + t * ((heightM - 0.35) / (tiers - 1))) * M;
+    addBox(shelfGroup, w, 0.6, d, 0x64748b, x, y, z, `<b>${labelTxt || 'Steel Rack'}</b><br>Size: ${lenM.toFixed(2)} m × ${depM.toFixed(2)} m (${tiers} tiers)<br>Material: <b>STEEL</b>`, { isSteel: true, metalness: 0.6, roughness: 0.35 });
+  }
+  // Steel corner uprights
+  const hw = w / 2 - 0.4, hd = d / 2 - 0.4;
+  [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([dx, dz]) => {
+    addBox(shelfGroup, 0.8, h, 0.8, 0x475569, x + dx, h / 2, z + dz, `Steel Upright`, { isSteel: true, metalness: 0.65, roughness: 0.3 });
+  });
+  if (labelTxt) addSprite(shelfGroup, labelTxt, x, h + 4, z, '#e2e8f0', 26);
+}
+
+// Reusable 40ft Steel Shipping Container Builder
+function buildSteelContainer(cxM, czM, wM, lenM, leftShelfLenM, rightShelfLenM, shelfDepM, tagName) {
+  const W = wM * M, L = lenM * M, H = 2.59 * M;
+  const cx = cxM * M, cz = czM * M;
+
+  // Steel Floor
+  addBox(floorGroup, W, 0.6, L, 0x334155, cx, 0.3, cz, `<b>${tagName} Floor</b> (${wM}m × ${lenM}m) — Steel/Timber Deck`, { isSteel: true, metalness: 0.4, roughness: 0.6 });
+
+  // Corrugated Steel Side & Back Walls
+  addBox(wallGroup, 1.0, H, L, 0x1e3a5f, cx - W / 2, H / 2, cz, `<b>${tagName} West Wall</b> — Corrugated STEEL`, { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.55 });
+  addBox(wallGroup, 1.0, H, L, 0x1e3a5f, cx + W / 2, H / 2, cz, `<b>${tagName} East Wall</b> — Corrugated STEEL`, { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.55 });
+  addBox(wallGroup, W, H, 1.0, 0x1e3a5f, cx, H / 2, cz - L / 2, `<b>${tagName} Back Wall</b> — Corrugated STEEL`, { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.7 });
+
+  // Vertical corrugated ribs for visual realism
+  for (let z = -L / 2 + 4; z <= L / 2 - 4; z += 5) {
+    addBox(wallGroup, 0.5, H, 1.2, 0x254b7a, cx - W / 2 - 0.5, H / 2, cz + z, '', { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.65 });
+    addBox(wallGroup, 0.5, H, 1.2, 0x254b7a, cx + W / 2 + 0.5, H / 2, cz + z, '', { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.65 });
+  }
+
+  // Open Double Cargo Doors at South (+Z) end
+  addBox(wallGroup, W / 2 - 1, H, 0.8, 0x1e3a5f, cx - W / 2 - 4, H / 2, cz + L / 2 + 5, `<b>${tagName} Left Cargo Door</b> (Steel)`, { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.75 });
+  addBox(wallGroup, W / 2 - 1, H, 0.8, 0x1e3a5f, cx + W / 2 + 4, H / 2, cz + L / 2 + 5, `<b>${tagName} Right Cargo Door</b> (Steel)`, { isSteel: true, metalness: 0.65, roughness: 0.4, opacity: 0.75 });
+  addBox(floorGroup, W, 0.4, 3, 0x10b981, cx, 0.5, cz + L / 2, `${tagName} Door Opening (${wM} m)`);
+
+  // Two Internal Steel Racks
+  const aisleM = wM - shelfDepM * 2;
+  buildSteelRack(cxM - (wM / 2 - shelfDepM / 2 - 0.08), czM - (lenM - leftShelfLenM) / 2, leftShelfLenM, shelfDepM, 'z', 4, 2.2, `${leftShelfLenM}m Steel`);
+  buildSteelRack(cxM + (wM / 2 - shelfDepM / 2 - 0.08), czM - (lenM - rightShelfLenM) / 2, rightShelfLenM, shelfDepM, 'z', 4, 2.2, `${rightShelfLenM}m Steel`);
+
+  addSprite(floorGroup, `${tagName} (STEEL 40ft)`, cx, H + 8, cz, '#93c5fd', 34);
+  addMeasure([cx - W / 2, 0.8, cz + L / 2 + 8], [cx + W / 2, 0.8, cz + L / 2 + 8], `${wM}m`, 0xfbbf24, 3, 18);
+  addMeasure([cx + W / 2 + 6, 0.8, cz - L / 2], [cx + W / 2 + 6, 0.8, cz + L / 2], `${lenM}m`, 0xfbbf24, 3, 22);
+  addSprite(measureGroup, `Aisle ${aisleM.toFixed(2)}m`, cx, 4, cz + L / 2 - 6, '#34d399', 24, 'isMeasure');
+}
+
+// ================= WAREHOUSE BUILDERS =================
+function buildW1() {
+  const isUp = floorMode.w1 === 'up';
+  if (!isUp) {
+    // DOWNSTAIRS: 17.80m (Z) x 9.90m (X)
+    const W = 9.90 * M, D = 17.80 * M, H = 3.2 * M;
+    addBox(floorGroup, W, 0.6, D, 0xe8e0d0, 0, 0.3, 0, 'Warehouse ① Downstairs Floor (17.80m × 9.90m = 176.2 m²)');
+    const grid = new THREE.GridHelper(220, 22, 0x94a3b8, 0xcbd5e1); grid.position.y = 0.7; floorGroup.add(grid);
+
+    // Non-Steel Masonry/Building Walls (South Door near East Stairs)
+    addBox(wallGroup, W, H, 1.8, 0xf1f5f9, 0, H / 2, -D / 2, 'North Wall (9.90m) — Masonry/Building', { opacity: 0.55 });
+    addBox(wallGroup, 6.8 * M, H, 1.8, 0xf1f5f9, -1.55 * M, H / 2, D / 2, 'South Wall (Left of Entrance)', { opacity: 0.55 });
+    addBox(wallGroup, 1.8, H, D, 0xf1f5f9, -W / 2, H / 2, 0, 'West Wall (17.80m)', { opacity: 0.55 });
+    addBox(wallGroup, 1.8, H, D, 0xf1f5f9, W / 2, H / 2, 0, 'East Wall (17.80m)', { opacity: 0.55 });
+
+    // Entrance Door + Stairs in South-East Corner
+    addBox(floorGroup, 2.2 * M, 0.8, 2.5, 0x10b981, 2.9 * M, 0.6, D / 2, 'South Entrance Door (near Stairs)');
+    addSprite(floorGroup, 'ENTRANCE', 2.9 * M, 24, D / 2, '#34d399', 26);
+    addBox(floorGroup, 1.4 * M, 1.5, 2.6 * M, 0x94a3b8, 4.15 * M, 0.75, D / 2 - 2.2 * M, 'Stairs to Upstairs (SE Corner)');
+    for (let s = 0; s < 6; s++) addBox(floorGroup, 1.4 * M, 2.2, 3.5, 0x64748b, 4.15 * M, 1.2 + s * 2.2, D / 2 - 1.2 * M - s * 3.5);
+    addSprite(floorGroup, 'STAIRS ↑', 4.15 * M, 20, D / 2 - 2.2 * M, '#e2e8f0', 22);
+
+    // Perimeter Steel Shelves: West 15.72m, North 7.86m, East 7.86m, South 7.86m
+    buildSteelRack(-4.45, 0, 15.72, 0.80, 'z', 4, 2.4, 'West Wall 15.72m');
+    buildSteelRack(0, -8.40, 7.86, 0.80, 'x', 4, 2.4, 'North Wall 7.86m');
+    buildSteelRack(4.45, -3.90, 7.86, 0.80, 'z', 4, 2.4, 'East Wall 7.86m');
+    buildSteelRack(-0.55, 8.40, 7.86, 0.80, 'x', 4, 2.4, 'South Wall 7.86m');
+
+    // 3 Centre Steel Shelves (9.83m x 1.00m)
+    [-2.2, 0, 2.2].forEach((cx, idx) => {
+      buildSteelRack(cx, -0.5, 9.83, 1.00, 'z', 4, 2.2, `Centre ${idx + 1}: 9.83×1m`);
+    });
+
+    addMeasure([-W / 2 - 8, 1, -D / 2], [-W / 2 - 8, 1, D / 2], '17.80m', 0xfbbf24, 3, 24);
+    addMeasure([-W / 2, 1, -D / 2 - 8], [W / 2, 1, -D / 2 - 8], '9.90m', 0xfbbf24, 3, 24);
+    camera.position.set(135, 130, 165); controls.target.set(0, 10, 0);
+    document.getElementById('legendBox').innerHTML = `
+      <div><b>Warehouse ① — Downstairs (176 m²)</b></div>
+      <div>Size: <b>17.80 m × 9.90 m</b></div>
+      <div>Building Shell: <b>Non-Steel (Masonry/Hall)</b></div>
+      <div>Racks: <b>100% STEEL</b> (4 wall stretches + 3 centre 9.83×1m)</div>`;
+  } else {
+    // UPSTAIRS ("same store"): 15.72m x 7.15m/8.2m upper room with rounded wall shelves + 2 centre (11.44m & 5.72m)
+    const W = 8.40 * M, D = 16.80 * M, H = 3.0 * M;
+    addBox(floorGroup, W, 0.6, D, 0xe8e0d0, 0, 0.3, 0, 'Warehouse ① Upstairs Floor');
+    const grid = new THREE.GridHelper(200, 20, 0x94a3b8, 0xcbd5e1); grid.position.y = 0.7; floorGroup.add(grid);
+
+    addBox(wallGroup, W, H, 1.8, 0xf1f5f9, 0, H / 2, -D / 2, 'Upstairs North Wall', { opacity: 0.5 });
+    addBox(wallGroup, W, H, 1.8, 0xf1f5f9, 0, H / 2, D / 2, 'Upstairs South Wall', { opacity: 0.5 });
+    addBox(wallGroup, 1.8, H, D, 0xf1f5f9, -W / 2, H / 2, 0, 'Upstairs West Wall', { opacity: 0.5 });
+    addBox(wallGroup, 1.8, H, D, 0xf1f5f9, W / 2, H / 2, 0, 'Upstairs East Wall', { opacity: 0.5 });
+
+    // Rounded Wall Steel Shelves: 15.72m (W), 5.72m (N), 7.15m (E), 7.15m (S)
+    buildSteelRack(-3.75, 0, 15.72, 0.75, 'z', 4, 2.2, 'West 15.72m');
+    buildSteelRack(-0.5, -7.90, 5.72, 0.75, 'x', 4, 2.2, 'North 5.72m');
+    buildSteelRack(3.75, -3.80, 7.15, 0.75, 'z', 4, 2.2, 'East 7.15m');
+    buildSteelRack(-0.3, 7.90, 7.15, 0.75, 'x', 4, 2.2, 'South 7.15m');
+
+    // 2 Centre Steel Shelves: 11.44m (left) & 5.72m (right)
+    buildSteelRack(-1.3, 0, 11.44, 0.90, 'z', 4, 2.2, 'Centre A: 11.44m');
+    buildSteelRack(1.3, -1.5, 5.72, 0.90, 'z', 4, 2.2, 'Centre B: 5.72m');
+
+    // Stairs Arrival SE
+    addBox(floorGroup, 1.4 * M, 1.0, 2.2 * M, 0x94a3b8, 3.4 * M, 0.5, 5.8 * M, 'Stairs Landing (SE)');
+    addSprite(floorGroup, 'STAIRS ↓', 3.4 * M, 18, 5.8 * M, '#e2e8f0', 22);
+
+    addMeasure([-W / 2 - 8, 1, -D / 2], [-W / 2 - 8, 1, D / 2], '15.72m+ Span', 0xfbbf24, 3, 28);
+    camera.position.set(125, 125, 155); controls.target.set(0, 10, 0);
+    document.getElementById('legendBox').innerHTML = `
+      <div><b>Warehouse ① — Upstairs</b></div>
+      <div>Wall Shelves: <b>15.72m / 5.72m / 7.15m / 7.15m</b></div>
+      <div>Centre Steel Racks: <b>11.44 m &amp; 5.72 m</b></div>
+      <div>Racks: <b>100% STEEL</b></div>`;
+  }
+}
+
+function buildW2() {
+  const grid = new THREE.GridHelper(180, 18, 0x334155, 0x1e293b); floorGroup.add(grid);
+  buildSteelContainer(-2.0, 0, 2.42, 11.97, 10.64, 11.97, 0.65, 'Container 2A');
+  buildSteelContainer(2.0, 0, 2.42, 11.97, 10.64, 11.97, 0.65, 'Container 2B');
+  camera.position.set(95, 95, 125); controls.target.set(0, 10, 0);
+  document.getElementById('legendBox').innerHTML = `
+    <div><b>Warehouse ② (×2 — Two 40ft Containers)</b></div>
+    <div>Size (each): <b>2.42 m × 11.97 m</b> (58 m² total)</div>
+    <div>Shell: <b>100% Corrugated STEEL Container</b></div>
+    <div>Racks (each): <b>10.64 m &amp; 11.97 m STEEL</b></div>`;
+}
+
+function buildW3() {
+  const grid = new THREE.GridHelper(180, 18, 0x334155, 0x1e293b); floorGroup.add(grid);
+  buildSteelContainer(-2.0, 0, 2.42, 12.00, 11.60, 11.60, 0.70, 'Container 3A');
+  buildSteelContainer(2.0, 0, 2.42, 12.00, 11.60, 11.60, 0.70, 'Container 3B');
+  camera.position.set(95, 95, 125); controls.target.set(0, 10, 0);
+  document.getElementById('legendBox').innerHTML = `
+    <div><b>Warehouse ③ (×2 — Two 40ft Containers)</b></div>
+    <div>Size (each): <b>2.42 m × 12.00 m</b> (58 m² total)</div>
+    <div>Shell: <b>100% Corrugated STEEL Container</b></div>
+    <div>Racks (each): <b>2 × (11.60 m × 0.70 m) STEEL</b></div>`;
+}
+
+function buildW4() {
+  const isUp = floorMode.w4 === 'up';
+  if (!isUp) {
+    // DOWNSTAIRS: 10.20m x 5.10m (Open Space, Container/Steel Structure)
+    const W = 10.20 * M, D = 5.10 * M, H = 2.8 * M;
+    addBox(floorGroup, W, 0.6, D, 0xe8e0d0, 0, 0.3, 0, 'Warehouse ④ Downstairs (10.20m × 5.10m = 52 m²)');
+    const grid = new THREE.GridHelper(150, 15, 0x94a3b8, 0xcbd5e1); grid.position.y = 0.7; floorGroup.add(grid);
+
+    addBox(wallGroup, W, H, 1.4, 0x334155, 0, H / 2, -D / 2, 'North Wall (10.20m) — Steel/Container', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.55 });
+    addBox(wallGroup, 7.8 * M, H, 1.4, 0x334155, -1.2 * M, H / 2, D / 2, 'South Wall (Left of Door)', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.55 });
+    addBox(wallGroup, 1.4, H, D, 0x334155, -W / 2, H / 2, 0, 'West Wall (5.10m)', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.55 });
+    addBox(wallGroup, 1.4, H, D, 0x334155, W / 2, H / 2, 0, 'East Wall (5.10m)', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.55 });
+
+    addBox(floorGroup, 2.2 * M, 0.8, 2, 0x10b981, 3.8 * M, 0.6, D / 2, 'South Entrance Door');
+    addSprite(floorGroup, 'SOUTH DOOR', 3.8 * M, 20, D / 2, '#34d399', 24);
+    addSprite(floorGroup, 'OPEN FLOOR (10.20m × 5.10m)', 0, 10, 0, '#cbd5e1', 38);
+
+    addMeasure([-W / 2, 1, D / 2 + 8], [W / 2, 1, D / 2 + 8], '10.20m', 0xfbbf24, 3, 22);
+    addMeasure([W / 2 + 8, 1, -D / 2], [W / 2 + 8, 1, D / 2], '5.10m', 0xfbbf24, 3, 20);
+    camera.position.set(90, 85, 105); controls.target.set(0, 8, 0);
+    document.getElementById('legendBox').innerHTML = `
+      <div><b>Warehouse ④ — Downstairs (52 m²)</b></div>
+      <div>Size: <b>10.20 m × 5.10 m</b> (2 container widths)</div>
+      <div>Layout: <b>Open Receiving / Floor Space</b></div>`;
+  } else {
+    // UPSTAIRS: 10.20m wide x 12.40m deep with 4 Steel Shelf Rows (8.90m, 8.80m, 8.30m, 5.80m)
+    const W = 10.20 * M, D = 12.40 * M, H = 2.8 * M;
+    addBox(floorGroup, W, 0.6, D, 0xe8e0d0, 0, 0.3, 0, 'Warehouse ④ Upstairs (10.20m × 12.40m)');
+    const grid = new THREE.GridHelper(160, 16, 0x94a3b8, 0xcbd5e1); grid.position.y = 0.7; floorGroup.add(grid);
+
+    addBox(wallGroup, W, H, 1.4, 0x334155, 0, H / 2, -D / 2, 'Upstairs North Wall', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.5 });
+    addBox(wallGroup, W, H, 1.4, 0x334155, 0, H / 2, D / 2, 'Upstairs South Wall', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.5 });
+    addBox(wallGroup, 1.4, H, D, 0x334155, -W / 2, H / 2, 0, 'Upstairs West Wall (12.4m)', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.5 });
+    addBox(wallGroup, 1.4, H, D, 0x334155, W / 2, H / 2, 0, 'Upstairs East Wall (12.4m)', { isSteel: true, metalness: 0.55, roughness: 0.4, opacity: 0.5 });
+
+    // 4 Horizontal Steel Shelves from Sketch 4: 8.90m, 8.80m, 8.30m, 5.80m (0.60m deep each)
+    buildSteelRack(-0.5, -4.5, 8.90, 0.60, 'x', 4, 2.2, 'Shelf 1: 8.90×0.60m');
+    buildSteelRack(-0.5, -1.8, 8.80, 0.60, 'x', 4, 2.2, 'Shelf 2: 8.80×0.60m');
+    buildSteelRack(-0.8, 1.0, 8.30, 0.60, 'x', 4, 2.2, 'Shelf 3: 8.30×0.60m');
+    buildSteelRack(-2.0, 3.8, 5.80, 0.60, 'x', 4, 2.2, 'Shelf 4: 5.80×0.60m');
+
+    addMeasure([-W / 2 - 8, 1, -D / 2], [-W / 2 - 8, 1, D / 2], '12.40m', 0xfbbf24, 3, 24);
+    addMeasure([-W / 2, 1, -D / 2 - 8], [W / 2, 1, -D / 2 - 8], '10.20m', 0xfbbf24, 3, 22);
+    camera.position.set(110, 115, 130); controls.target.set(0, 10, 0);
+    document.getElementById('legendBox').innerHTML = `
+      <div><b>Warehouse ④ — Upstairs (126 m²)</b></div>
+      <div>Room: <b>10.20 m × 12.40 m</b></div>
+      <div>4 Racks: <b>8.90m, 8.80m, 8.30m, 5.80m</b> (× 0.60m)</div>
+      <div>Racks: <b>100% STEEL</b></div>`;
+  }
+}
+
+// ================= SUBBAR & CONTROLS =================
+function renderSubbar() {
+  const sb = document.getElementById('subbar');
+  sb.innerHTML = '';
+  let btns = [];
+  if (currentWH === 'w1' || currentWH === 'w4') {
+    const fm = floorMode[currentWH];
+    btns = [
+      { txt: 'Downstairs', on: fm === 'down', cls: 'w-on', click: () => { floorMode[currentWH] = 'down'; buildCurrent(); } },
+      { txt: 'Upstairs', on: fm === 'up', cls: 'w-on', click: () => { floorMode[currentWH] = 'up'; buildCurrent(); } },
+      { txt: 'Top View', on: false, click: () => { camera.position.set(0, 220, 0.1); controls.target.set(0, 0, 0); } }
+    ];
+  } else {
+    btns = [
+      { txt: 'Both Containers (3D)', on: true, cls: 'w-on', click: () => { camera.position.set(95, 95, 125); controls.target.set(0, 10, 0); } },
+      { txt: 'Door View', on: false, click: () => { camera.position.set(0, 28, 120); controls.target.set(0, 12, 0); } },
+      { txt: 'Top View', on: false, click: () => { camera.position.set(0, 170, 0.1); controls.target.set(0, 0, 0); } }
+    ];
+  }
+  btns.forEach(b => {
+    const el = document.createElement('button');
+    el.className = b.on ? (b.cls || 'w-on') : '';
+    el.textContent = b.txt;
+    el.onclick = b.click;
+    sb.appendChild(el);
+  });
+}
+
+function buildCurrent() {
+  clearAll();
+  renderSubbar();
+  if (currentWH === 'w1') buildW1();
+  if (currentWH === 'w2') buildW2();
+  if (currentWH === 'w3') buildW3();
+  if (currentWH === 'w4') buildW4();
+  syncToggles();
+}
+
+function syncToggles() {
+  wallGroup.visible = showWalls;
+  shelfGroup.visible = showShelves;
+  measureGroup.visible = showMeasures;
+
+  scene.traverse(o => {
+    if (o.userData.isLabel) o.visible = showLabels;
+    if (o.userData.isMeasure) o.visible = showMeasures;
+    if (o.isMesh && o.userData.baseColor !== undefined) {
+      if (highlightSteel) {
+        if (o.userData.isSteel) {
+          o.material.color.setHex(0x38bdf8);
+          o.material.emissive.setHex(0x0284c7);
+          o.material.emissiveIntensity = 0.25;
+        } else {
+          o.material.color.setHex(0xe2e8f0);
+          o.material.emissive.setHex(0x000000);
+          o.material.emissiveIntensity = 0;
+        }
+      } else {
+        o.material.color.setHex(o.userData.baseColor);
+        o.material.emissive.setHex(0x000000);
+        o.material.emissiveIntensity = 0;
+      }
+    }
+  });
+
+  const set = (id, on, lbl, cls = 'on') => { const el = document.getElementById(id); el.className = on ? cls : ''; el.textContent = lbl + ': ' + (on ? 'On' : 'Off'); };
+  set('btnWalls', showWalls, 'Walls');
+  set('btnShelves', showShelves, 'Shelves');
+  set('btnSteel', highlightSteel, 'Highlight Steel', 'steel-on');
+  set('btnLabels', showLabels, 'Labels');
+  set('btnMeasures', showMeasures, 'Measurements');
+}
+
+document.querySelectorAll('#whTabs button').forEach(b => {
+  b.onclick = () => {
+    currentWH = b.dataset.wh;
+    document.querySelectorAll('#whTabs button').forEach(x => x.classList.remove('w-on'));
+    b.classList.add('w-on');
+    buildCurrent();
+  };
+});
+
+document.getElementById('btnWalls').onclick = () => { showWalls = !showWalls; syncToggles(); };
+document.getElementById('btnShelves').onclick = () => { showShelves = !showShelves; syncToggles(); };
+document.getElementById('btnSteel').onclick = () => { highlightSteel = !highlightSteel; syncToggles(); };
+document.getElementById('btnLabels').onclick = () => { showLabels = !showLabels; syncToggles(); };
+document.getElementById('btnMeasures').onclick = () => { showMeasures = !showMeasures; syncToggles(); };
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const info = document.getElementById('info');
+renderer.domElement.addEventListener('click', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1; mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const pickables = [];
+  scene.traverse(o => {
+    if (o.isMesh && o.userData.name && !o.userData.isLabel && !o.userData.isMeasure) {
+      let vis = true, p = o; while (p) { if (!p.visible) { vis = false; break; } p = p.parent; }
+      if (vis) pickables.push(o);
+    }
+  });
+  const hits = ray.intersectObjects(pickables, false);
+  if (hits.length) { info.style.display = 'block'; info.innerHTML = hits[0].object.userData.name; }
+  else info.style.display = 'none';
+});
+
+function resize() {
+  const w = host.clientWidth || window.innerWidth;
+  const h = host.clientHeight || window.innerHeight - 60;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
+
+buildCurrent();
+resize();
+animate();
+</script>
+</body>
+</html>
